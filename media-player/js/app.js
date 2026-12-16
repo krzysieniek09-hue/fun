@@ -11,10 +11,25 @@
 
   const STORAGE_KEY = "playwave.serverUrl";
   const LIKES_KEY = "playwave.likes";
+  const SETTINGS_KEY = "playwave.settings";
+  const LAST_TRACK_KEY = "playwave.lastTrackId";
 
   const $ = (id) => document.getElementById(id);
 
   const audio = $("audio");
+
+  const defaultSettings = {
+    theme: "oled",
+    reduceMotion: false,
+    resumeLast: true,
+    mediaNotif: true,
+  };
+  let settings = { ...defaultSettings };
+  try {
+    settings = { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
+  } catch {
+    /* keep defaults */
+  }
 
   // ---------- State ----------
 
@@ -392,12 +407,47 @@
     const t = currentTrack();
     if (!t) return;
     audio.src = t.url;
+    try { localStorage.setItem(LAST_TRACK_KEY, t.id); } catch { /* ignore */ }
     audio.play().catch((err) => {
       if (err.name !== "AbortError") toast(`Couldn't play "${t.title}"`, true);
     });
     updateNowPlaying();
     updatePlayingHighlights();
     updateMediaSession(t);
+    syncNativeMedia();
+  }
+
+  function updateAmbientTint(t) {
+    const root = document.documentElement;
+    if (!t) {
+      root.style.setProperty("--ambient-h", "145");
+      root.style.setProperty("--ambient-h2", "215");
+      return;
+    }
+    const h = hashHue((t.artist || "") + (t.title || ""));
+    root.style.setProperty("--ambient-h", String(h));
+    root.style.setProperty("--ambient-h2", String((h + 60) % 360));
+  }
+
+  function syncNativeMedia() {
+    const bridge = window.PlaywaveNative;
+    if (!bridge || typeof bridge.updateMedia !== "function") return;
+    const t = currentTrack();
+    if (!t || !settings.mediaNotif) {
+      try { bridge.clearMedia(); } catch { /* ignore */ }
+      return;
+    }
+    try {
+      bridge.updateMedia(
+        t.title || "Playwave",
+        t.artist || "",
+        t.album || "",
+        !audio.paused,
+        t.cover || ""
+      );
+    } catch {
+      /* ignore */
+    }
   }
 
   function next(auto = false) {
@@ -479,6 +529,8 @@
       $("likeBtn").classList.remove("liked");
       $("sheetLikeBtn").classList.remove("liked");
       miniProgressFill.style.transform = "scaleX(0)";
+      updateAmbientTint(null);
+      syncNativeMedia();
       closeNowPlayingSheet();
       return;
     }
@@ -494,12 +546,14 @@
     art.classList.remove("idle");
     applyCoverEl(art, t);
     applyCoverEl(sheetArt, t);
+    updateAmbientTint(t);
     const liked = state.likes.has(t.id);
     $("likeBtn").classList.toggle("liked", liked);
     $("sheetLikeBtn").classList.toggle("liked", liked);
     if (changed) {
       replay([art, document.querySelector(".np-meta"), sheetArt], "pw-swap");
     }
+    syncNativeMedia();
   }
 
   function updateMediaSession(t) {
@@ -724,6 +778,7 @@
       btn.querySelector(".icon-pause").classList.toggle("hidden", audio.paused);
     }
     updatePlayingHighlights();
+    syncNativeMedia();
   }
 
   audio.addEventListener("play", updatePlayIcon);
@@ -1293,8 +1348,137 @@
     });
   }
 
+  // ---------- Settings ----------
+
+  const settingsModal = $("settingsModal");
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
+  }
+
+  function applySettings() {
+    const root = document.documentElement;
+    if (settings.theme === "glass") root.dataset.theme = "glass";
+    else delete root.dataset.theme;
+
+    if (settings.reduceMotion) root.dataset.reduceMotion = "true";
+    else delete root.dataset.reduceMotion;
+
+    $("themeOledBtn").classList.toggle("active", settings.theme !== "glass");
+    $("themeGlassBtn").classList.toggle("active", settings.theme === "glass");
+    $("reduceMotionToggle").checked = Boolean(settings.reduceMotion);
+    $("resumeLastToggle").checked = Boolean(settings.resumeLast);
+    $("mediaNotifToggle").checked = Boolean(settings.mediaNotif);
+
+    syncNativeMedia();
+  }
+
+  async function refreshSettingsMeta() {
+    $("settingsServerMeta").textContent = state.connected
+      ? new URL(state.serverUrl).host
+      : "Not connected";
+    try {
+      const [local, yt] = await Promise.all([
+        LibraryDB.allSongs().catch(() => []),
+        PhoneYT.allSaved().catch(() => []),
+      ]);
+      const all = [...local, ...yt];
+      let bytes = 0;
+      for (const s of all) {
+        if (s.blob && s.blob.size) bytes += s.blob.size;
+        if (s.cover) bytes += s.cover.length;
+      }
+      const mb = (bytes / (1024 * 1024)).toFixed(1);
+      $("settingsStorageMeta").textContent =
+        `${all.length} song${all.length === 1 ? "" : "s"} · ${mb} MB`;
+      $("settingsClearBtn").disabled = all.length === 0;
+    } catch {
+      $("settingsStorageMeta").textContent = "Unavailable";
+    }
+  }
+
+  function openSettingsModal() {
+    applySettings();
+    refreshSettingsMeta();
+    settingsModal.classList.remove("hidden");
+  }
+  const closeSettingsModal = () => settingsModal.classList.add("hidden");
+
+  $("settingsBtn").addEventListener("click", openSettingsModal);
+  $("settingsCloseBtn").addEventListener("click", closeSettingsModal);
+  settingsModal.addEventListener("click", (e) => {
+    if (e.target === settingsModal) closeSettingsModal();
+  });
+
+  for (const btn of [$("themeOledBtn"), $("themeGlassBtn")]) {
+    btn.addEventListener("click", () => {
+      settings.theme = btn.dataset.themeChoice;
+      saveSettings();
+      applySettings();
+    });
+  }
+
+  $("reduceMotionToggle").addEventListener("change", (e) => {
+    settings.reduceMotion = e.target.checked;
+    saveSettings();
+    applySettings();
+  });
+
+  $("resumeLastToggle").addEventListener("change", (e) => {
+    settings.resumeLast = e.target.checked;
+    saveSettings();
+  });
+
+  $("mediaNotifToggle").addEventListener("change", (e) => {
+    settings.mediaNotif = e.target.checked;
+    saveSettings();
+    if (settings.mediaNotif && window.PlaywaveNative && window.PlaywaveNative.requestNotificationPermission) {
+      try { window.PlaywaveNative.requestNotificationPermission(); } catch { /* ignore */ }
+    }
+    applySettings();
+  });
+
+  $("settingsServerBtn").addEventListener("click", () => {
+    closeSettingsModal();
+    openModal();
+  });
+
+  $("settingsClearBtn").addEventListener("click", async () => {
+    if (!confirm("Delete all songs saved on this device? This cannot be undone.")) return;
+    try {
+      await Promise.all([
+        LibraryDB.clearAll().catch(() => {}),
+        PhoneYT.clearAll().catch(() => {}),
+      ]);
+      const cur = currentTrack();
+      for (const t of state.tracks) {
+        if (t.source === "local" || t.source === "saved") {
+          try { URL.revokeObjectURL(t.url); } catch { /* ignore */ }
+        }
+      }
+      state.tracks = state.tracks.filter((t) => t.source !== "local" && t.source !== "saved");
+      if (cur && (cur.source === "local" || cur.source === "saved")) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        state.queue = [];
+        state.queuePos = -1;
+        updateNowPlaying();
+      }
+      render();
+      refreshSettingsMeta();
+      toast("Cleared on-device library");
+    } catch {
+      toast("Couldn't clear library", true);
+    }
+  });
+
+  // Apply saved theme & motion preference immediately before first paint.
+  applySettings();
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      closeSettingsModal();
       closeYtModal();
       closeEditModal();
       closeNowPlayingSheet();
@@ -1303,11 +1487,30 @@
 
   // Android back button hook: closes open overlays before exiting the activity.
   window.PlaywaveBack = () => {
+    if (!settingsModal.classList.contains("hidden")) { closeSettingsModal(); return true; }
     if (!editModal.classList.contains("hidden")) { closeEditModal(); return true; }
     if (!ytModal.classList.contains("hidden")) { closeYtModal(); return true; }
     if (!modal.classList.contains("hidden")) { closeModal(); return true; }
     if (npSheet.classList.contains("open")) { closeNowPlayingSheet(); return true; }
     return false;
+  };
+
+  // Android media notification / lock-screen / One UI Now Bar action hook.
+  window.PlaywaveNativeAction = (action) => {
+    if (action === "play") {
+      if (!currentTrack() && state.tracks.length) playTrack(state.tracks[0].id);
+      else audio.play().catch(() => {});
+    } else if (action === "pause") {
+      audio.pause();
+    } else if (action === "toggle") {
+      togglePlay();
+    } else if (action === "prev") {
+      prev();
+    } else if (action === "next") {
+      next();
+    } else if (action === "stop") {
+      audio.pause();
+    }
   };
 
   // ---------- Boot ----------
@@ -1318,8 +1521,24 @@
       h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   }
 
+  function restoreLastTrack() {
+    if (!settings.resumeLast || currentTrack()) return;
+    const lastId = localStorage.getItem(LAST_TRACK_KEY);
+    if (!lastId) return;
+    const t = byId(lastId);
+    if (!t) return;
+    state.queue = buildQueue();
+    state.queuePos = state.queue.indexOf(t.id);
+    if (state.queuePos < 0) return;
+    audio.src = t.url;
+    updateNowPlaying();
+    updatePlayingHighlights();
+    updateMediaSession(t);
+  }
+
   async function boot() {
     setGreeting();
+    applySettings();
 
     // Songs previously added from this device's files.
     try {
@@ -1338,6 +1557,7 @@
     }
 
     render();
+    restoreLastTrack();
     updateConnBadge();
 
     // 1. If the app is being served by zima-server itself, use it directly.
@@ -1350,6 +1570,7 @@
     for (const base of candidates) {
       try {
         await connectServer(base, { silent: true });
+        restoreLastTrack();
         toast(`Connected to ${new URL(base).host}`);
         return;
       } catch {

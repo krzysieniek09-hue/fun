@@ -108,5 +108,9 @@ window.LibraryDB = (() => {
     await run("readwrite", (s) => s.delete(id));
   }
 
-  return { saveSong, allSongs, updateSong, removeSong };
+  async function clearAll() {
+    await run("readwrite", (s) => s.clear());
+  }
+
+  return { saveSong, allSongs, updateSong, removeSong, clearAll };
 })();

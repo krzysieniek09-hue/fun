@@ -34,7 +34,7 @@ echo "compiling stubs + MainActivity ..."
 javac --release 8 -nowarn -cp "$TOOLS/android-stub.jar" -d "$BUILD/stubs" \
   $(find src-stubs -name '*.java')
 javac --release 8 -nowarn -cp "$BUILD/stubs:$TOOLS/android-stub.jar" \
-  -d "$BUILD/classes" src/MainActivity.java
+  -d "$BUILD/classes" src/MainActivity.java src/MediaPlaybackService.java
 
 echo "dexing ..."
 java -cp "$TOOLS/dx.jar" com.android.dx.command.Main \

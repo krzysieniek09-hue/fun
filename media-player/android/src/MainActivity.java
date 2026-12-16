@@ -4,29 +4,42 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Full-screen WebView shell around the Playwave web app bundled in
- * assets/www. The app itself handles its music sources: bundled demo
- * tracks, files picked from this device, or streaming from a home
- * server (ZimaBoard) over the local network.
+ * assets/www. Bridges native Android capabilities to JS via
+ * window.PlaywaveNative:
+ *   - MediaPlaybackService (MediaStyle notification + lock-screen / Now Bar)
+ *   - Native HttpURLConnection downloader (for on-device YouTube audio saving)
  */
 public class MainActivity extends Activity {
 
     private static final int PICK_FILE = 1;
+    private static final int REQ_POST_NOTIFICATIONS = 2;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingFileChooser;
+    private boolean askedNotifPerm = false;
+    private final ConcurrentHashMap<String, String> downloadResults =
+            new ConcurrentHashMap<String, String>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,7 +58,7 @@ public class MainActivity extends Activity {
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);      // localStorage: saved server URL, likes
+        s.setDomStorageEnabled(true);      // localStorage: settings, server URL, likes
         s.setDatabaseEnabled(true);        // IndexedDB: songs added from the phone
         s.setAllowFileAccess(true);
         // The page lives on file:// but streams from http://<server> on the
@@ -59,6 +72,15 @@ public class MainActivity extends Activity {
                 .invoke(s, false);
         } catch (Exception ignored) {
         }
+
+        web.addJavascriptInterface(new PlaywaveBridge(), "PlaywaveNative");
+
+        MediaPlaybackService.setActionListener(new MediaPlaybackService.ActionListener() {
+            @Override
+            public void onMediaAction(final String action) {
+                evalJs("window.PlaywaveNativeAction && window.PlaywaveNativeAction(" + jsString(action) + ")");
+            }
+        });
 
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
@@ -139,7 +161,6 @@ public class MainActivity extends Activity {
         try {
             Window.class.getMethod("setDecorFitsSystemWindows", boolean.class).invoke(w, false);
         } catch (Exception ignored) {
-            // Fallback for API 24–29: layout behind status & nav bars.
             View decor = w.getDecorView();
             if (decor != null) {
                 decor.setSystemUiVisibility(
@@ -148,6 +169,184 @@ public class MainActivity extends Activity {
                     | 0x00000200 // SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 );
             }
+        }
+    }
+
+    private void ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33 || askedNotifPerm) return;
+        askedNotifPerm = true;
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    int granted = (Integer) Activity.class
+                        .getMethod("checkSelfPermission", String.class)
+                        .invoke(MainActivity.this, "android.permission.POST_NOTIFICATIONS");
+                    if (granted != 0) {
+                        Activity.class
+                            .getMethod("requestPermissions", String[].class, int.class)
+                            .invoke(
+                                MainActivity.this,
+                                new String[] { "android.permission.POST_NOTIFICATIONS" },
+                                REQ_POST_NOTIFICATIONS
+                            );
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
+    private void evalJs(final String script) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) return;
+                try {
+                    WebView.class
+                        .getMethod("evaluateJavascript", String.class, ValueCallback.class)
+                        .invoke(web, script, null);
+                } catch (Exception e) {
+                    try {
+                        web.loadUrl("javascript:" + script);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
+    }
+
+    private static String jsString(String s) {
+        if (s == null) return "null";
+        StringBuilder sb = new StringBuilder(s.length() + 2);
+        sb.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' || c == '"') sb.append('\\').append(c);
+            else if (c == '\n') sb.append("\\n");
+            else if (c == '\r') sb.append("\\r");
+            else sb.append(c);
+        }
+        sb.append('"');
+        return sb.toString();
+    }
+
+    /** Exposed to the web app as window.PlaywaveNative. */
+    private final class PlaywaveBridge {
+
+        @JavascriptInterface
+        public void updateMedia(String title, String artist, String album,
+                boolean playing, String coverDataUrl) {
+            ensureNotificationPermission();
+            MediaPlaybackService.update(
+                getApplicationContext(), title, artist, album, playing, coverDataUrl
+            );
+        }
+
+        @JavascriptInterface
+        public void clearMedia() {
+            MediaPlaybackService.stop(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            askedNotifPerm = false;
+            ensureNotificationPermission();
+        }
+
+        /**
+         * Downloads a URL on a background thread using Android's HttpURLConnection
+         * (no WebView CORS restrictions, follows redirects, supports custom User-Agent).
+         * Reports progress via PlaywaveNativeDownloadProgress(id, pct) and completion
+         * via PlaywaveNativeDownloadDone(id, ok, err); JS reads the base64 payload
+         * with takeDownload(id).
+         */
+        @JavascriptInterface
+        public void downloadUrl(final String reqId, final String urlStr, final String userAgent) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    HttpURLConnection conn = null;
+                    try {
+                        String current = urlStr;
+                        int code = 0;
+                        for (int hops = 0; hops < 6; hops++) {
+                            URL u = new URL(current);
+                            conn = (HttpURLConnection) u.openConnection();
+                            conn.setInstanceFollowRedirects(false);
+                            conn.setConnectTimeout(20000);
+                            conn.setReadTimeout(30000);
+                            conn.setRequestProperty("Accept", "*/*");
+                            conn.setRequestProperty("Accept-Encoding", "identity");
+                            if (userAgent != null && userAgent.length() > 0) {
+                                conn.setRequestProperty("User-Agent", userAgent);
+                            }
+                            code = conn.getResponseCode();
+                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                String loc = conn.getHeaderField("Location");
+                                conn.disconnect();
+                                if (loc == null || loc.length() == 0) {
+                                    throw new Exception("Redirect without Location header");
+                                }
+                                current = new URL(u, loc).toString();
+                                continue;
+                            }
+                            break;
+                        }
+
+                        if (code < 200 || code >= 300) {
+                            throw new Exception("Audio stream HTTP " + code);
+                        }
+
+                        long total = -1;
+                        String cl = conn.getHeaderField("Content-Length");
+                        if (cl != null) {
+                            try { total = Long.parseLong(cl.trim()); } catch (Exception ignored) {}
+                        }
+
+                        InputStream in = conn.getInputStream();
+                        ByteArrayOutputStream out = new ByteArrayOutputStream(
+                            total > 0 && total < 32 * 1024 * 1024 ? (int) total : 262144
+                        );
+                        byte[] buf = new byte[65536];
+                        long loaded = 0;
+                        long lastReport = 0;
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                            loaded += n;
+                            long now = System.currentTimeMillis();
+                            if (total > 0 && now - lastReport >= 150) {
+                                lastReport = now;
+                                int pct = (int) Math.min(99, (loaded * 100L) / total);
+                                evalJs("window.PlaywaveNativeDownloadProgress && window.PlaywaveNativeDownloadProgress("
+                                    + jsString(reqId) + "," + pct + ")");
+                            }
+                        }
+                        in.close();
+                        conn.disconnect();
+                        conn = null;
+
+                        String b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                        downloadResults.put(reqId, b64);
+                        evalJs("window.PlaywaveNativeDownloadDone && window.PlaywaveNativeDownloadDone("
+                            + jsString(reqId) + ",true,null)");
+                    } catch (Exception e) {
+                        if (conn != null) {
+                            try { conn.disconnect(); } catch (Exception ignored) {}
+                        }
+                        String msg = e.getMessage();
+                        if (msg == null || msg.length() == 0) msg = e.getClass().getSimpleName();
+                        evalJs("window.PlaywaveNativeDownloadDone && window.PlaywaveNativeDownloadDone("
+                            + jsString(reqId) + ",false," + jsString(msg) + ")");
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String takeDownload(String reqId) {
+            return downloadResults.remove(reqId);
         }
     }
 
@@ -209,6 +408,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        MediaPlaybackService.setActionListener(null);
+        MediaPlaybackService.stop(getApplicationContext());
         if (web != null) web.destroy();
         super.onDestroy();
     }

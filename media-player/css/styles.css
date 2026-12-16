@@ -1546,7 +1546,282 @@ svg { fill: currentColor; display: block; }
 
 .toast.leaving { animation: pw-toast-out 0.18s var(--ease-out) forwards; }
 
-/* ---------- Respect the system setting ---------- */
+/* ---------- Settings panel ---------- */
+
+.ambient-bg { display: none; }
+
+.settings-modal { padding-bottom: 22px; }
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.settings-head h2 { margin-bottom: 0; }
+.settings-head .text-btn { color: var(--accent-bright); font-size: 15px; }
+
+.settings-section {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-subdued);
+  padding: 8px 0 4px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 54px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.settings-section-title + .settings-row { border-top: none; }
+
+.settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.settings-label { font-size: 14.5px; font-weight: 600; color: var(--text-base); }
+.settings-sub { font-size: 12px; color: var(--text-subdued); line-height: 1.35; }
+
+.settings-toggle-row { cursor: pointer; position: relative; }
+
+.seg-control {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  flex: none;
+}
+.seg-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-subdued);
+  transition: background 0.16s var(--ease-out), color 0.14s ease, transform 0.14s var(--ease-out);
+}
+.seg-btn.active {
+  background: var(--text-base);
+  color: #000;
+}
+.seg-btn:active { transform: scale(0.95); }
+
+.switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch-track {
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  position: relative;
+  flex: none;
+  transition: background 0.18s var(--ease-out);
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s var(--ease-out);
+}
+.switch-input:checked + .switch-track { background: var(--accent-bright); }
+.switch-input:checked + .switch-track::after { transform: translate3d(18px, 0, 0); }
+
+.settings-about {
+  text-align: center;
+  color: var(--text-subdued);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+/* ========================================================================
+   Apple-like Liquid Glass theme ([data-theme="glass"])
+   Translucent frosted surfaces over a soft song-tinted ambient backdrop.
+   Scrolling track rows stay unblurred for smooth 120Hz performance.
+   ======================================================================== */
+
+html[data-theme="glass"] {
+  --ambient-h: 145;
+  --ambient-h2: 215;
+  --glass-bg: rgba(24, 26, 32, 0.56);
+  --glass-bg-strong: rgba(20, 22, 28, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+html[data-theme="glass"] body {
+  background: #06080c;
+}
+
+html[data-theme="glass"] .ambient-bg {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 12%, hsla(var(--ambient-h), 78%, 42%, 0.42), transparent 52%),
+    radial-gradient(circle at 86% 24%, hsla(var(--ambient-h2), 75%, 44%, 0.34), transparent 54%),
+    radial-gradient(circle at 50% 92%, hsla(var(--ambient-h), 70%, 34%, 0.28), transparent 55%),
+    #06080c;
+}
+
+html[data-theme="glass"] .app {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+html[data-theme="glass"] .panel,
+html[data-theme="glass"] .main {
+  background: rgba(16, 18, 24, 0.46);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="glass"] .topbar {
+  background: rgba(16, 18, 24, 0.48);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="glass"] .circle-btn,
+html[data-theme="glass"] .conn-badge {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+html[data-theme="glass"] .quick-card,
+html[data-theme="glass"] .song-card,
+html[data-theme="glass"] .source-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-highlight), 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+html[data-theme="glass"] .quick-card:hover,
+html[data-theme="glass"] .song-card:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+html[data-theme="glass"] .search-wrap input {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+html[data-theme="glass"] .tt-head {
+  background: rgba(16, 18, 24, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+html[data-theme="glass"] .playerbar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="glass"] .np-sheet {
+  background:
+    radial-gradient(circle at 50% 22%, hsla(var(--ambient-h), 72%, 40%, 0.44), transparent 58%),
+    radial-gradient(circle at 80% 82%, hsla(var(--ambient-h2), 70%, 36%, 0.3), transparent 56%),
+    rgba(8, 10, 14, 0.88);
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+}
+
+html[data-theme="glass"] .modal-backdrop {
+  background: rgba(4, 6, 10, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-theme="glass"] .modal {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme="glass"] .settings-section {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 760px) {
+  html[data-theme="glass"] .main {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+  }
+
+  html[data-theme="glass"] .playerbar {
+    border-radius: 20px;
+    margin: 0 calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left));
+  }
+
+  /* Floating Apple-style liquid glass pill tab bar */
+  html[data-theme="glass"] .mobile-nav {
+    margin: 0 calc(16px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    padding: 5px 8px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(26px) saturate(185%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  html[data-theme="glass"] .mobile-tab {
+    min-height: 48px;
+    border-radius: 999px;
+  }
+
+  html[data-theme="glass"] .mobile-tab.active {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  html[data-theme="glass"] .modal {
+    border-radius: 26px 26px 0 0;
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+  }
+}
+
+/* ---------- Respect the system or in-app reduced-motion setting ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1555,4 +1830,13 @@ svg { fill: currentColor; display: block; }
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }

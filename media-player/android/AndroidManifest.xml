@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.playwave.app" android:versionCode="8" android:versionName="1.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.playwave.app" android:versionCode="9" android:versionName="1.8">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:label="Playwave" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:usesCleartextTraffic="true">
-        <activity android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" android:exported="true" android:name="com.playwave.app.MainActivity">
+        <activity android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" android:exported="true" android:launchMode="singleTop" android:name="com.playwave.app.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:exported="false" android:foregroundServiceType="mediaPlayback" android:name="com.playwave.app.MediaPlaybackService"/>
     </application>
 </manifest>

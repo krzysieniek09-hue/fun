@@ -73,6 +73,16 @@ window.PhoneYT = (() => {
     });
   }
 
+  async function clearAll() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
   // ---------- Transport ----------
 
   // Everything YouTube-bound goes over XMLHttpRequest, not fetch():
@@ -143,7 +153,7 @@ window.PhoneYT = (() => {
     });
   }
 
-  // Binary download with progress, also over XHR.
+  // Binary download with progress, over XHR (browser fallback).
   function xhrDownload(url, onProgress) {
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
@@ -154,12 +164,71 @@ window.PhoneYT = (() => {
       };
       x.onload = () => {
         if (x.status >= 200 && x.status < 300) resolve(x.response);
-        else reject(new Error(`Audio stream request failed (${x.status}).`));
+        else reject(new Error(`Audio stream HTTP ${x.status}`));
       };
       x.onerror = () => reject(new TypeError("Network request failed"));
       x.send();
     });
   }
+
+  // Native Android HttpURLConnection downloader via window.PlaywaveNative:
+  // avoids WebView CORS/redirect failures and allows client-matching User-Agent.
+  let nativeReqSeq = 0;
+  const nativePending = new Map();
+
+  window.PlaywaveNativeDownloadProgress = (id, pct) => {
+    const p = nativePending.get(id);
+    if (p && p.onProgress) p.onProgress(pct);
+  };
+  window.PlaywaveNativeDownloadDone = (id, ok, errMsg) => {
+    const p = nativePending.get(id);
+    if (!p) return;
+    nativePending.delete(id);
+    if (!ok) {
+      p.reject(new Error(errMsg || "Audio stream download failed"));
+      return;
+    }
+    try {
+      const b64 = window.PlaywaveNative.takeDownload(id);
+      if (!b64) {
+        p.reject(new Error("Empty audio stream received"));
+        return;
+      }
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      p.resolve(bytes.buffer);
+    } catch (e) {
+      p.reject(e);
+    }
+  };
+
+  function nativeDownload(url, userAgent, onProgress) {
+    return new Promise((resolve, reject) => {
+      const id = `dl-${++nativeReqSeq}-${Date.now()}`;
+      nativePending.set(id, { resolve, reject, onProgress });
+      try {
+        window.PlaywaveNative.downloadUrl(id, url, userAgent || "");
+      } catch (e) {
+        nativePending.delete(id);
+        reject(e);
+      }
+    });
+  }
+
+  function downloadStream(url, userAgent, onProgress) {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.downloadUrl === "function") {
+      return nativeDownload(url, userAgent, onProgress);
+    }
+    return xhrDownload(url, onProgress);
+  }
+
+  const CLIENT_UAS = {
+    ANDROID: "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip",
+    IOS: "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
+    TV_EMBEDDED: "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+    WEB: navigator.userAgent,
+  };
 
   // ---------- YouTube.js (lazy) ----------
 
@@ -242,31 +311,51 @@ window.PhoneYT = (() => {
       throw stageError("connect", err);
     }
 
-    // Different InnerTube clients work at different times; try a few.
+    // Try multiple InnerTube clients through the full extract -> decipher ->
+    // stream pipeline so a 403/PO-token block on one client falls back cleanly.
     let info = null;
     let format = null;
+    let buffer = null;
+    let lastStage = "extract";
     let lastErr = null;
-    for (const client of [undefined, "IOS", "TV_EMBEDDED", "ANDROID", "WEB"]) {
+
+    for (const client of ["ANDROID", "IOS", "TV_EMBEDDED", "WEB"]) {
+      let curInfo = null;
+      let curFormat = null;
       try {
-        info = await yt.getBasicInfo(id, client);
-        format = info.chooseFormat({ type: "audio", quality: "best" });
-        if (format) break;
+        curInfo = await yt.getBasicInfo(id, client === "WEB" ? undefined : client);
+        curFormat = curInfo.chooseFormat({ type: "audio", quality: "best" });
+        if (!curFormat) throw new Error("no playable audio for that video");
       } catch (err) {
+        lastStage = "extract";
+        lastErr = err;
+        continue;
+      }
+
+      let url;
+      try {
+        url = curFormat.decipher(yt.session.player) || curFormat.url;
+        if (!url) throw new Error("couldn't resolve audio URL");
+      } catch (err) {
+        lastStage = "decipher";
+        lastErr = err;
+        continue;
+      }
+
+      try {
+        if (onProgress) onProgress(0);
+        buffer = await downloadStream(url, CLIENT_UAS[client], onProgress);
+        info = curInfo;
+        format = curFormat;
+        break;
+      } catch (err) {
+        lastStage = "stream";
         lastErr = err;
       }
     }
-    if (!format) throw stageError("extract", lastErr || new Error("no playable audio for that video"));
 
-    let url, buffer;
-    try {
-      url = format.decipher(yt.session.player);
-    } catch (err) {
-      throw stageError("decipher", err);
-    }
-    try {
-      buffer = await xhrDownload(url, onProgress);
-    } catch (err) {
-      throw stageError("stream", err);
+    if (!buffer || !format || !info) {
+      throw stageError(lastStage, lastErr || new Error("no playable audio for that video"));
     }
 
     const mime = (format.mime_type || "audio/mp4").split(";")[0].trim();
@@ -284,5 +373,5 @@ window.PhoneYT = (() => {
     return song;
   }
 
-  return { download, allSaved, removeSong, updateSong, friendlyError };
+  return { download, allSaved, removeSong, updateSong, clearAll, friendlyError };
 })();
