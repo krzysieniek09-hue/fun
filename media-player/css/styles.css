@@ -511,7 +511,7 @@ svg { fill: currentColor; display: block; }
 
 .tt-head, .tt-row {
   display: grid;
-  grid-template-columns: 32px 1fr minmax(120px, 0.6fr) 72px 56px;
+  grid-template-columns: 32px 1fr minmax(120px, 0.6fr) 72px 80px;
   align-items: center;
   gap: 16px;
   padding: 0 16px;
@@ -587,7 +587,32 @@ svg { fill: currentColor; display: block; }
 }
 .tt-source svg { width: 14px; height: 14px; }
 
-.tt-dur { color: var(--text-subdued); font-variant-numeric: tabular-nums; text-align: right; }
+.tt-dur {
+  color: var(--text-subdued);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Remove-from-device button: revealed on hover, always shown on touch. */
+.row-remove {
+  background: none;
+  border: 0;
+  color: var(--text-subdued);
+  font-size: 18px;
+  line-height: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+}
+.tt-row:hover .row-remove, .row-remove:focus-visible { opacity: 1; }
+.row-remove:hover { color: var(--text-base); background: rgba(255, 255, 255, 0.1); }
+@media (hover: none) { .row-remove { opacity: 0.7; } }
 
 .tt-row.playing .tt-title { color: var(--accent-bright); }
 .tt-row.playing .tt-num { color: var(--accent-bright); }

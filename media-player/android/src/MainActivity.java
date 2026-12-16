@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);      // localStorage: saved server URL, likes
+        s.setDatabaseEnabled(true);        // IndexedDB: songs added from the phone
         s.setAllowFileAccess(true);
         // The page lives on file:// but streams from http://<server> on the
         // LAN; universal access keeps those fetches from being blocked.

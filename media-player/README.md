@@ -177,6 +177,10 @@ traffic to your LAN server is explicitly allowed by the app.
    home screen tap **Play demo songs**; nothing else is needed.
 2. **Local files** — tap **＋** / "Add files" and pick audio straight from
    your phone (or from the browser's device when using the web version).
+   Each song is copied into the app's own on-device database (IndexedDB),
+   so your library is still there after closing or restarting the app. Tap
+   the **×** on a song's row to remove it again. Uninstalling the app (or
+   clearing its data) deletes the stored songs.
 3. **Any computer is the "server"** — the ZimaBoard is just the machine that
    runs `server/zima-server.js`; your PC or laptop works identically:
 

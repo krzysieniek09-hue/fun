@@ -219,6 +219,7 @@
         t.source === "cloud" ? CLOUD_SVG : t.source === "demo" ? NOTE_SVG : DEVICE_SVG;
       const srcLabel =
         { cloud: "Server", demo: "Demo", saved: "Saved" }[t.source] || "Local";
+      const removable = t.source === "local" || t.source === "saved";
       row.innerHTML =
         `<span class="tt-num"><span class="num">${i + 1}</span>` +
         `<button class="row-play" title="Play">${PLAY_SVG}</button></span>` +
@@ -228,8 +229,19 @@
         `<div class="tt-artist">${esc(t.artist)}</div></span></span>` +
         `<span class="tt-album">${esc(t.album || "—")}</span>` +
         `<span class="tt-source">${srcIcon}${srcLabel}</span>` +
-        `<span class="tt-dur">${t.duration ? fmtTime(t.duration) : "–:––"}</span>`;
+        `<span class="tt-dur">` +
+        (removable
+          ? `<button class="row-remove" title="Remove from this device" aria-label="Remove">×</button>`
+          : "") +
+        `<span>${t.duration ? fmtTime(t.duration) : "–:––"}</span></span>`;
       row.addEventListener("click", () => playTrack(t.id, tracks));
+      const rm = row.querySelector(".row-remove");
+      if (rm) {
+        rm.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (confirm(`Remove "${t.title}" from this device?`)) removeFromLibrary(t.id);
+        });
+      }
       container.appendChild(row);
     });
   }
@@ -453,6 +465,9 @@
     const t = currentTrack();
     if (t && !t.duration && Number.isFinite(audio.duration)) {
       t.duration = audio.duration;
+      if (t.source === "local") {
+        LibraryDB.updateSong(t.id, { duration: t.duration }).catch(() => {});
+      }
       render();
     }
   });
@@ -570,31 +585,93 @@
   $("emptyDemoBtn").addEventListener("click", () => addDemoTracks(true));
 
   // ---------- Local files ----------
+  // Picked files are copied into LibraryDB (IndexedDB) so they are still in
+  // the library the next time the app starts.
 
-  function addLocalFiles(files) {
+  const AUDIO_EXT = /\.(mp3|m4a|flac|ogg|opus|wav|aac|webm)$/i;
+
+  function addLocalTrack(song) {
+    if (byId(song.id)) return false;
+    state.tracks.push({
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      album: song.album || "Local files",
+      duration: song.duration || null,
+      url: URL.createObjectURL(song.blob),
+      source: "local",
+    });
+    return true;
+  }
+
+  async function addLocalFiles(files) {
     let added = 0;
+    let unsaved = 0;
     for (const f of files) {
-      if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|flac|ogg|opus|wav|aac|webm)$/i.test(f.name)) continue;
+      if (!f.type.startsWith("audio/") && !AUDIO_EXT.test(f.name)) continue;
+      const id = `local:${f.name}:${f.size}`;
+      if (byId(id)) continue;
       const base = f.name.replace(/\.[^.]+$/, "");
       const dash = base.split(" - ");
-      const t = {
-        id: `local:${f.name}:${f.size}`,
+      const meta = {
+        id,
         title: dash.length > 1 ? dash.slice(1).join(" - ").trim() : base,
         artist: dash.length > 1 ? dash[0].trim() : "Unknown artist",
         album: "Local files",
         duration: null,
-        url: URL.createObjectURL(f),
-        source: "local",
       };
-      if (!byId(t.id)) {
-        state.tracks.push(t);
-        added++;
+      try {
+        addLocalTrack(await LibraryDB.saveSong({ ...meta, file: f }));
+      } catch (err) {
+        // Database unavailable or full: still play it this session.
+        console.warn("Couldn't save to library", err);
+        unsaved++;
+        addLocalTrack({ ...meta, blob: f });
+      }
+      added++;
+      render();
+    }
+    if (unsaved) {
+      toast(`Couldn't save ${unsaved} song${unsaved === 1 ? "" : "s"} — they'll be gone after restart`, true);
+    } else if (added) {
+      toast(`Added ${added} song${added === 1 ? "" : "s"} to your library`);
+    }
+  }
+
+  async function removeFromLibrary(id) {
+    const t = byId(id);
+    if (!t) return;
+    try {
+      if (t.source === "local") await LibraryDB.removeSong(id);
+      else if (t.source === "saved") await PhoneYT.removeSong(id);
+      else return;
+    } catch {
+      toast("Couldn't remove that song", true);
+      return;
+    }
+    const wasCurrent = currentTrack() && currentTrack().id === id;
+    state.tracks = state.tracks.filter((x) => x.id !== id);
+    if (wasCurrent) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      state.queue = [];
+      state.queuePos = -1;
+    } else {
+      const qi = state.queue.indexOf(id);
+      if (qi !== -1) {
+        state.queue.splice(qi, 1);
+        if (qi < state.queuePos) state.queuePos--;
       }
     }
-    if (added) {
-      render();
-      toast(`Added ${added} song${added === 1 ? "" : "s"} from this device`);
+    if (state.likes.has(id)) {
+      state.likes.delete(id);
+      localStorage.setItem(LIKES_KEY, JSON.stringify([...state.likes]));
     }
+    URL.revokeObjectURL(t.url);
+    render();
+    updateNowPlaying();
+    toast(`Removed "${t.title}"`);
   }
 
   const filePicker = $("filePicker");
@@ -918,6 +995,13 @@
 
   async function boot() {
     setGreeting();
+
+    // Songs previously added from this device's files.
+    try {
+      for (const song of await LibraryDB.allSongs()) addLocalTrack(song);
+    } catch {
+      /* IndexedDB unavailable — nothing to restore */
+    }
 
     // Songs previously saved from YouTube onto this device.
     try {
