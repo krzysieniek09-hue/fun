@@ -20,5 +20,9 @@ public class WebChromeClient {
     }
 
     public static abstract class FileChooserParams {
+        public static final int MODE_OPEN = 0;
+        public static final int MODE_OPEN_MULTIPLE = 1;
+        public abstract String[] getAcceptTypes();
+        public abstract int getMode();
     }
 }

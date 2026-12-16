@@ -59,6 +59,20 @@ window.PhoneYT = (() => {
     });
   }
 
+  async function updateSong(id, changes) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if (req.result) store.put({ ...req.result, ...changes });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
   // ---------- Transport ----------
 
   // Everything YouTube-bound goes over XMLHttpRequest, not fetch():
@@ -270,5 +284,5 @@ window.PhoneYT = (() => {
     return song;
   }
 
-  return { download, allSaved, removeSong, friendlyError };
+  return { download, allSaved, removeSong, updateSong, friendlyError };
 })();

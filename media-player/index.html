@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>Playwave</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231db954'/%3E%3Cpath d='M8 20.5c4.5-1.4 10.5-1.2 14.5 1M7.5 16c5.5-1.7 12.5-1.4 17 1.2M7 11.5c6.5-2 14.5-1.6 19.5 1.4' stroke='%23000' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -73,22 +74,33 @@
   <main class="main panel">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="circle-btn" id="navBack" title="Go back">
+        <a class="mobile-brand" href="#" data-view="home" aria-label="Playwave home">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <circle cx="16" cy="16" r="16" fill="#1db954"/>
+            <path d="M8 20.5c4.5-1.4 10.5-1.2 14.5 1M7.5 16c5.5-1.7 12.5-1.4 17 1.2M7 11.5c6.5-2 14.5-1.6 19.5 1.4"
+                  stroke="#000" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          </svg>
+          <span>Playwave</span>
+        </a>
+        <button class="circle-btn desktop-only" id="navBack" title="Go back">
           <svg viewBox="0 0 24 24"><path d="M15.957 2.793a1 1 0 0 1 0 1.414L8.164 12l7.793 7.793a1 1 0 1 1-1.414 1.414L5.336 12l9.207-9.207a1 1 0 0 1 1.414 0z"/></svg>
         </button>
-        <button class="circle-btn" id="navFwd" title="Go forward">
+        <button class="circle-btn desktop-only" id="navFwd" title="Go forward">
           <svg viewBox="0 0 24 24"><path d="M8.043 2.793a1 1 0 0 0 0 1.414L15.836 12l-7.793 7.793a1 1 0 1 0 1.414 1.414L18.664 12 9.457 2.793a1 1 0 0 0-1.414 0z"/></svg>
         </button>
       </div>
       <div class="topbar-right">
-        <button class="circle-btn" id="ytOpenBtn" title="Save a song from a YouTube link">
+        <button class="circle-btn mobile-only" id="mobileAddBtn" title="Add local files" aria-label="Add local files">
+          <svg viewBox="0 0 24 24"><path d="M11.999 3a1 1 0 0 1 1 1v7h7a1 1 0 1 1 0 2h-7v7a1 1 0 1 1-2 0v-7h-7a1 1 0 1 1 0-2h7V4a1 1 0 0 1 1-1z"/></svg>
+        </button>
+        <button class="circle-btn" id="ytOpenBtn" title="Save a song from a YouTube link" aria-label="Save from YouTube">
           <svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v9.586l3.293-3.293a1 1 0 0 1 1.414 1.414L12 17.414l-5.707-5.707a1 1 0 0 1 1.414-1.414L11 13.586V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>
         </button>
         <span class="conn-badge" id="connBadge" title="Cloud server status">
           <svg viewBox="0 0 24 24"><path d="M6.5 20a5.5 5.5 0 0 1-.62-10.965 7.501 7.501 0 0 1 14.55 1.9A4.5 4.5 0 0 1 19.5 20h-13z"/></svg>
           <span id="connBadgeText">Offline</span>
         </span>
-        <div class="avatar" title="You">P</div>
+        <div class="avatar desktop-only" title="You">P</div>
       </div>
     </header>
 
@@ -146,6 +158,8 @@
           <button class="icon-btn big" id="libShuffle" title="Shuffle">
             <svg viewBox="0 0 24 24"><path d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.937z" transform="translate(4 5)"/></svg>
           </button>
+          <span class="spacer mobile-only"></span>
+          <button class="pill-btn subtle mobile-only" id="libAddBtn">+ Add files</button>
         </div>
         <div class="track-table" id="libraryTable"></div>
       </section>
@@ -154,17 +168,25 @@
   </main>
 
   <!-- ======================= PLAYER BAR ======================= -->
-  <footer class="playerbar">
-    <div class="now-playing">
-      <div class="np-art" id="npArt">
+  <footer class="playerbar" id="playerBar">
+    <div class="mini-progress" aria-hidden="true"><div class="mini-progress-fill" id="miniProgressFill"></div></div>
+    <div class="now-playing" id="nowPlayingTap">
+      <div class="np-art idle" id="npArt">
         <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
       </div>
       <div class="np-meta">
         <span class="np-title" id="npTitle">Not playing</span>
         <span class="np-artist" id="npArtist">Pick a song to get started</span>
       </div>
-      <button class="icon-btn like-btn" id="likeBtn" title="Save to liked songs">
+      <button class="icon-btn np-edit-btn hidden" id="npEditBtn" title="Edit song info & cover art" aria-label="Edit song">
+        <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
+      </button>
+      <button class="icon-btn like-btn" id="likeBtn" title="Save to liked songs" aria-label="Like song">
         <svg viewBox="0 0 24 24"><path d="M5.21 1.57a6.757 6.757 0 0 1 6.708 1.545.124.124 0 0 0 .165 0 6.741 6.741 0 0 1 5.715-1.78l.004.001a6.802 6.802 0 0 1 5.571 5.376v.003a6.689 6.689 0 0 1-1.49 5.655l-7.954 9.48a2.518 2.518 0 0 1-3.857 0L2.12 12.37A6.683 6.683 0 0 1 .627 6.714 6.757 6.757 0 0 1 5.21 1.57zm3.12 1.803a4.757 4.757 0 0 0-5.74 3.725l-.001.002a4.684 4.684 0 0 0 1.049 3.969l.009.01 7.958 9.485a.518.518 0 0 0 .79 0l7.968-9.495a4.688 4.688 0 0 0 1.049-3.965 4.803 4.803 0 0 0-3.931-3.794 4.74 4.74 0 0 0-4.023 1.256l-.008.008a2.123 2.123 0 0 1-2.9 0l-.007-.007a4.757 4.757 0 0 0-2.214-1.194z"/></svg>
+      </button>
+      <button class="icon-btn mini-play-btn mobile-only" id="miniPlayBtn" title="Play or pause" aria-label="Play or pause">
+        <svg viewBox="0 0 16 16" class="icon-play"><path d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>
+        <svg viewBox="0 0 16 16" class="icon-pause hidden"><path d="M2.7 1a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7H2.7zm8 0a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-2.6z"/></svg>
       </button>
     </div>
 
@@ -203,11 +225,121 @@
       <input type="range" class="slider vol" id="volBar" min="0" max="100" value="80" step="1" aria-label="Volume">
     </div>
   </footer>
+
+  <!-- ======================= MOBILE BOTTOM NAV ======================= -->
+  <nav class="mobile-nav" aria-label="Primary">
+    <button class="mobile-tab active" data-view="home">
+      <svg viewBox="0 0 24 24"><path d="M12.5 3.247a1 1 0 0 0-1 0L4 7.577V20h4.5v-6a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v6H20V7.577l-7.5-4.33zm-2-1.732a3 3 0 0 1 3 0l7.5 4.33a2 2 0 0 1 1 1.732V21a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1v-6h-3v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.577a2 2 0 0 1 1-1.732l7.5-4.33z"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="mobile-tab" data-view="search">
+      <svg viewBox="0 0 24 24"><path d="M10.533 1.279c-5.18 0-9.407 4.14-9.407 9.279s4.226 9.279 9.407 9.279c2.234 0 4.29-.77 5.907-2.058l4.353 4.353a1 1 0 1 0 1.414-1.414l-4.344-4.344a9.157 9.157 0 0 0 2.077-5.816c0-5.14-4.226-9.28-9.407-9.28zm-7.407 9.279c0-4.006 3.302-7.28 7.407-7.28s7.407 3.274 7.407 7.28-3.302 7.279-7.407 7.279-7.407-3.273-7.407-7.28z"/></svg>
+      <span>Search</span>
+    </button>
+    <button class="mobile-tab" data-view="library">
+      <svg viewBox="0 0 24 24"><path d="M3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1zM15.5 2.134A1 1 0 0 0 14 3v18a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V6.464a1 1 0 0 0-.5-.866l-6-3.464zM9 2a1 1 0 0 0-1 1v18a1 1 0 1 0 2 0V3a1 1 0 0 0-1-1z"/></svg>
+      <span>Library</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ======================= FULL-SCREEN NOW PLAYING SHEET ======================= -->
+<div class="np-sheet" id="npSheet" aria-hidden="true">
+  <div class="np-sheet-inner">
+    <header class="np-sheet-head" id="npSheetHead">
+      <button class="sheet-icon-btn" id="sheetCloseBtn" title="Close" aria-label="Close now playing">
+        <svg viewBox="0 0 24 24"><path d="M4.293 8.293a1 1 0 0 1 1.414 0L12 14.586l6.293-6.293a1 1 0 1 1 1.414 1.414l-7 7a1 1 0 0 1-1.414 0l-7-7a1 1 0 0 1 0-1.414z"/></svg>
+      </button>
+      <div class="np-sheet-kicker">
+        <span class="np-sheet-label">NOW PLAYING</span>
+        <span class="np-sheet-source" id="sheetSource">Your Library</span>
+      </div>
+      <button class="sheet-icon-btn hidden" id="sheetEditBtn" title="Edit song info & cover art" aria-label="Edit song">
+        <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
+      </button>
+    </header>
+
+    <div class="np-sheet-art-wrap">
+      <div class="np-sheet-art" id="sheetArt">
+        <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
+      </div>
+    </div>
+
+    <div class="np-sheet-thumb-zone">
+      <div class="np-sheet-info">
+        <div class="np-sheet-meta">
+          <h2 class="np-sheet-title" id="sheetTitle">Not playing</h2>
+          <p class="np-sheet-artist" id="sheetArtist">Pick a song to get started</p>
+        </div>
+        <button class="sheet-icon-btn like-btn" id="sheetLikeBtn" title="Like song" aria-label="Like song">
+          <svg viewBox="0 0 24 24"><path d="M5.21 1.57a6.757 6.757 0 0 1 6.708 1.545.124.124 0 0 0 .165 0 6.741 6.741 0 0 1 5.715-1.78l.004.001a6.802 6.802 0 0 1 5.571 5.376v.003a6.689 6.689 0 0 1-1.49 5.655l-7.954 9.48a2.518 2.518 0 0 1-3.857 0L2.12 12.37A6.683 6.683 0 0 1 .627 6.714 6.757 6.757 0 0 1 5.21 1.57zm3.12 1.803a4.757 4.757 0 0 0-5.74 3.725l-.001.002a4.684 4.684 0 0 0 1.049 3.969l.009.01 7.958 9.485a.518.518 0 0 0 .79 0l7.968-9.495a4.688 4.688 0 0 0 1.049-3.965 4.803 4.803 0 0 0-3.931-3.794 4.74 4.74 0 0 0-4.023 1.256l-.008.008a2.123 2.123 0 0 1-2.9 0l-.007-.007a4.757 4.757 0 0 0-2.214-1.194z"/></svg>
+        </button>
+      </div>
+
+      <div class="np-sheet-seek">
+        <input type="range" class="slider sheet-slider" id="sheetSeekBar" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        <div class="np-sheet-times">
+          <span id="sheetCurTime">0:00</span>
+          <span id="sheetDurTime">0:00</span>
+        </div>
+      </div>
+
+      <div class="np-sheet-controls">
+        <button class="sheet-icon-btn ctl" id="sheetShuffleBtn" title="Shuffle" aria-label="Shuffle">
+          <svg viewBox="0 0 16 16"><path d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.937z"/></svg>
+        </button>
+        <button class="sheet-icon-btn ctl" id="sheetPrevBtn" title="Previous" aria-label="Previous">
+          <svg viewBox="0 0 16 16"><path d="M3.3 1a.7.7 0 0 1 .7.7v5.15l9.95-5.744a.7.7 0 0 1 1.05.606v12.575a.7.7 0 0 1-1.05.607L4 9.149V14.3a.7.7 0 0 1-.7.7H1.7a.7.7 0 0 1-.7-.7V1.7a.7.7 0 0 1 .7-.7h1.6z"/></svg>
+        </button>
+        <button class="sheet-play-btn" id="sheetPlayBtn" title="Play or pause" aria-label="Play or pause">
+          <svg viewBox="0 0 16 16" class="icon-play"><path d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>
+          <svg viewBox="0 0 16 16" class="icon-pause hidden"><path d="M2.7 1a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7H2.7zm8 0a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-2.6z"/></svg>
+        </button>
+        <button class="sheet-icon-btn ctl" id="sheetNextBtn" title="Next" aria-label="Next">
+          <svg viewBox="0 0 16 16"><path d="M12.7 1a.7.7 0 0 0-.7.7v5.15L2.05 1.107A.7.7 0 0 0 1 1.712v12.575a.7.7 0 0 0 1.05.607L12 9.149V14.3a.7.7 0 0 0 .7.7h1.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-1.6z"/></svg>
+        </button>
+        <button class="sheet-icon-btn ctl" id="sheetRepeatBtn" title="Repeat" aria-label="Repeat">
+          <svg viewBox="0 0 16 16"><path d="M0 4.75A3.75 3.75 0 0 1 3.75 1h8.5A3.75 3.75 0 0 1 16 4.75v5a3.75 3.75 0 0 1-3.75 3.75H9.81l1.018 1.018a.75.75 0 1 1-1.06 1.06L6.939 12.75l2.829-2.828a.75.75 0 1 1 1.06 1.06L9.811 12h2.439a2.25 2.25 0 0 0 2.25-2.25v-5a2.25 2.25 0 0 0-2.25-2.25h-8.5A2.25 2.25 0 0 0 1.5 4.75v5A2.25 2.25 0 0 0 3.75 12H5v1.5H3.75A3.75 3.75 0 0 1 0 9.75v-5z"/></svg>
+          <span class="repeat-one-dot hidden" id="sheetRepeatOneDot">1</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= EDIT SONG MODAL ======================= -->
+<div class="modal-backdrop hidden" id="editModal">
+  <div class="modal">
+    <div class="sheet-handle mobile-only" aria-hidden="true"></div>
+    <h2>Edit song</h2>
+    <div class="edit-cover-row">
+      <div class="edit-cover-preview" id="editCoverPreview">
+        <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
+      </div>
+      <div class="edit-cover-actions">
+        <button class="pill-btn" id="editPickCoverBtn" type="button">Choose cover art</button>
+        <button class="text-btn" id="editResetCoverBtn" type="button">Reset to default</button>
+      </div>
+    </div>
+    <label class="field-label" for="editArtistInput">Artist / Author</label>
+    <input type="text" id="editArtistInput" class="text-input" placeholder="Artist name" autocomplete="off">
+    <label class="field-label field-gap" for="editTitleInput">Title</label>
+    <input type="text" id="editTitleInput" class="text-input" placeholder="Song title" autocomplete="off">
+    <label class="field-label field-gap" for="editAlbumInput">Album</label>
+    <input type="text" id="editAlbumInput" class="text-input" placeholder="Album name" autocomplete="off">
+    <div class="modal-actions">
+      <button class="text-btn danger-text" id="editRemoveBtn" type="button">Remove</button>
+      <span class="spacer"></span>
+      <button class="text-btn" id="editCancelBtn" type="button">Cancel</button>
+      <button class="pill-btn solid" id="editSaveBtn" type="button">Save</button>
+    </div>
+  </div>
 </div>
 
 <!-- ======================= CONNECT MODAL ======================= -->
 <div class="modal-backdrop hidden" id="connectModal">
   <div class="modal">
+    <div class="sheet-handle mobile-only" aria-hidden="true"></div>
     <h2>Connect to your music server</h2>
     <p class="modal-sub">Point Playwave at a ZimaBoard 2 (or any machine on your network) running the
       bundled server &mdash; see <code>server/zima-server.js</code>. Your songs stream straight from it.</p>
@@ -228,6 +360,7 @@
 <!-- ======================= YOUTUBE MODAL ======================= -->
 <div class="modal-backdrop hidden" id="ytModal">
   <div class="modal">
+    <div class="sheet-handle mobile-only" aria-hidden="true"></div>
     <h2>Save a song from YouTube</h2>
     <p class="modal-sub" id="ytModalSub">Paste a link below. Only save music you have the
       rights to (your own uploads, Creative Commons, and so on).</p>
@@ -244,6 +377,7 @@
 </div>
 
 <input type="file" id="filePicker" multiple accept="audio/*" hidden>
+<input type="file" id="coverPicker" accept="image/*" hidden>
 <audio id="audio" preload="metadata"></audio>
 <div class="toast hidden" id="toast"></div>
 
