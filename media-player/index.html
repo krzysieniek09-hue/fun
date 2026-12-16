@@ -186,7 +186,8 @@
         <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
       </button>
       <button class="icon-btn like-btn" id="likeBtn" title="Save to liked songs" aria-label="Like song">
-        <svg viewBox="0 0 24 24"><path d="M5.21 1.57a6.757 6.757 0 0 1 6.708 1.545.124.124 0 0 0 .165 0 6.741 6.741 0 0 1 5.715-1.78l.004.001a6.802 6.802 0 0 1 5.571 5.376v.003a6.689 6.689 0 0 1-1.49 5.655l-7.954 9.48a2.518 2.518 0 0 1-3.857 0L2.12 12.37A6.683 6.683 0 0 1 .627 6.714 6.757 6.757 0 0 1 5.21 1.57zm3.12 1.803a4.757 4.757 0 0 0-5.74 3.725l-.001.002a4.684 4.684 0 0 0 1.049 3.969l.009.01 7.958 9.485a.518.518 0 0 0 .79 0l7.968-9.495a4.688 4.688 0 0 0 1.049-3.965 4.803 4.803 0 0 0-3.931-3.794 4.74 4.74 0 0 0-4.023 1.256l-.008.008a2.123 2.123 0 0 1-2.9 0l-.007-.007a4.757 4.757 0 0 0-2.214-1.194z"/></svg>
+        <svg viewBox="0 0 24 24" class="icon-like-off"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.8a8.2 8.2 0 1 1 0 16.4 8.2 8.2 0 0 1 0-16.4zm-.9 3.9v3.4H7.7v1.8h3.4v3.4h1.8v-3.4h3.4v-1.8h-3.4V7.7h-1.8z"/></svg>
+        <svg viewBox="0 0 24 24" class="icon-like-on"><circle cx="12" cy="12" r="10.5" fill="#1ed760"/><path d="M9.9 15.9a1 1 0 0 1-.71-.29l-3.1-3.1a1 1 0 1 1 1.42-1.42l2.39 2.4 5.6-5.6a1 1 0 1 1 1.42 1.42l-6.31 6.3a1 1 0 0 1-.71.29z" fill="#000"/></svg>
       </button>
       <button class="icon-btn mini-play-btn mobile-only" id="miniPlayBtn" title="Play or pause" aria-label="Play or pause">
         <svg viewBox="0 0 16 16" class="icon-play"><path d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>
@@ -252,14 +253,14 @@
   <div class="np-sheet-inner">
     <header class="np-sheet-head" id="npSheetHead">
       <button class="sheet-icon-btn" id="sheetCloseBtn" title="Close" aria-label="Close now playing">
-        <svg viewBox="0 0 24 24"><path d="M4.293 8.293a1 1 0 0 1 1.414 0L12 14.586l6.293-6.293a1 1 0 1 1 1.414 1.414l-7 7a1 1 0 0 1-1.414 0l-7-7a1 1 0 0 1 0-1.414z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414z"/></svg>
       </button>
       <div class="np-sheet-kicker">
-        <span class="np-sheet-label">NOW PLAYING</span>
+        <span class="np-sheet-label" id="sheetKicker">Playing from Album</span>
         <span class="np-sheet-source" id="sheetSource">Your Library</span>
       </div>
-      <button class="sheet-icon-btn hidden" id="sheetEditBtn" title="Edit song info & cover art" aria-label="Edit song">
-        <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
+      <button class="sheet-icon-btn" id="sheetEditBtn" title="More options / Edit song" aria-label="More options">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="12" cy="18.5" r="1.65"/></svg>
       </button>
     </header>
 
@@ -276,17 +277,10 @@
           <p class="np-sheet-artist" id="sheetArtist">Pick a song to get started</p>
         </div>
         <button class="sheet-icon-btn like-btn" id="sheetLikeBtn" title="Like song" aria-label="Like song">
-          <svg viewBox="0 0 24 24"><path d="M5.21 1.57a6.757 6.757 0 0 1 6.708 1.545.124.124 0 0 0 .165 0 6.741 6.741 0 0 1 5.715-1.78l.004.001a6.802 6.802 0 0 1 5.571 5.376v.003a6.689 6.689 0 0 1-1.49 5.655l-7.954 9.48a2.518 2.518 0 0 1-3.857 0L2.12 12.37A6.683 6.683 0 0 1 .627 6.714 6.757 6.757 0 0 1 5.21 1.57zm3.12 1.803a4.757 4.757 0 0 0-5.74 3.725l-.001.002a4.684 4.684 0 0 0 1.049 3.969l.009.01 7.958 9.485a.518.518 0 0 0 .79 0l7.968-9.495a4.688 4.688 0 0 0 1.049-3.965 4.803 4.803 0 0 0-3.931-3.794 4.74 4.74 0 0 0-4.023 1.256l-.008.008a2.123 2.123 0 0 1-2.9 0l-.007-.007a4.757 4.757 0 0 0-2.214-1.194z"/></svg>
+          <svg viewBox="0 0 24 24" class="icon-like-off"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.8a8.2 8.2 0 1 1 0 16.4 8.2 8.2 0 0 1 0-16.4zm-.9 3.9v3.4H7.7v1.8h3.4v3.4h1.8v-3.4h3.4v-1.8h-3.4V7.7h-1.8z"/></svg>
+          <svg viewBox="0 0 24 24" class="icon-like-on"><circle cx="12" cy="12" r="10.5" fill="#1ed760"/><path d="M9.9 15.9a1 1 0 0 1-.71-.29l-3.1-3.1a1 1 0 1 1 1.42-1.42l2.39 2.4 5.6-5.6a1 1 0 1 1 1.42 1.42l-6.31 6.3a1 1 0 0 1-.71.29z" fill="#000"/></svg>
         </button>
       </div>
-
-      <div class="quality-row">
-        <button class="quality-badge hidden" id="sheetQualityBadge" type="button" title="Audio quality info">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v16a1 1 0 1 1-2 0V4a1 1 0 0 1 1-1zm-4 4a1 1 0 0 1 1 1v8a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1zm8 0a1 1 0 0 1 1 1v8a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1zm-12 3a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zm16 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1z"/></svg>
-          <span id="sheetQualityText">AUDIO</span>
-        </button>
-      </div>
-      <div class="quality-details hidden" id="sheetQualityDetails"></div>
 
       <div class="np-sheet-seek">
         <input type="range" class="slider sheet-slider" id="sheetSeekBar" min="0" max="1000" value="0" step="1" aria-label="Seek">
@@ -315,6 +309,37 @@
           <span class="repeat-one-dot hidden" id="sheetRepeatOneDot">1</span>
         </button>
       </div>
+
+      <div class="np-sheet-utility">
+        <button class="np-util-quality hidden" id="sheetQualityBadge" type="button" title="Audio quality & Up Next">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h2a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 7.5 20h-2A1.5 1.5 0 0 1 4 18.5v-13zm1.5 0v13h2v-13h-2zM11 4.5A1.5 1.5 0 0 1 12.5 3h6A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-15zm1.5 0v15h6v-15h-6zm3 3a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm0 4.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+          <span id="sheetQualityText">Audio</span>
+        </button>
+        <div class="np-util-right">
+          <button class="np-util-btn hidden" id="sheetEditBtn2" type="button" title="Edit song info & cover art" aria-label="Edit song">
+            <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
+          </button>
+          <button class="np-util-btn" id="sheetQueueBtn" type="button" title="Up Next & Audio Info" aria-label="Open queue and audio info">
+            <svg viewBox="0 0 24 24"><path d="M4 6.5a1 1 0 0 1 1-1h14a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1zm0 5.5a1 1 0 0 1 1-1h14a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1zm1 4.5a1 1 0 1 0 0 2h9a1 1 0 1 0 0-2H5z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <section class="np-bottom-card" id="sheetBottomCard" aria-label="Up Next and Audio Info">
+        <div class="np-card-head" id="sheetCardHead">
+          <span class="np-card-title">Up Next &amp; Audio</span>
+          <button class="np-card-expand-btn" id="sheetCardExpandBtn" type="button" title="Expand or collapse" aria-label="Expand Up Next and Audio Info">
+            <svg viewBox="0 0 24 24" class="icon-expand"><path d="M14 4h6v6h-1.8V7.07l-4.24 4.24-1.27-1.27 4.24-4.24H14V4zM4 14h1.8v2.93l4.24-4.24 1.27 1.27-4.24 4.24H10V20H4v-6z"/></svg>
+            <svg viewBox="0 0 24 24" class="icon-collapse"><path d="M6.3 6.3a1 1 0 0 1 1.4 0L12 10.59l4.3-4.3a1 1 0 1 1 1.4 1.42L13.41 12l4.3 4.3a1 1 0 0 1-1.42 1.4L12 13.41l-4.3 4.3a1 1 0 0 1-1.4-1.42L10.59 12l-4.3-4.3a1 1 0 0 1 0-1.4z"/></svg>
+          </button>
+        </div>
+        <div class="np-card-body">
+          <p class="np-card-subhead">Audio Quality</p>
+          <div class="quality-details" id="sheetQualityDetails"></div>
+          <p class="np-card-subhead">Up Next</p>
+          <div class="np-queue-list" id="sheetQueueList"></div>
+        </div>
+      </section>
     </div>
   </div>
 </div>
@@ -343,21 +368,21 @@
         <button class="pill-btn solid" id="coverSearchBtn" type="button">Search</button>
       </div>
       <div class="cover-chips" id="coverChips">
-        <button class="chip-btn" data-cover-q="Kanye West" type="button">Kanye West (All)</button>
-        <button class="chip-btn" data-cover-q="Kanye West Yeezus" type="button">Yeezus</button>
-        <button class="chip-btn" data-cover-q="Kanye West Graduation" type="button">Graduation</button>
-        <button class="chip-btn" data-cover-q="Kanye West My Beautiful Dark Twisted Fantasy" type="button">MBDTF</button>
-        <button class="chip-btn" data-cover-q="Kanye West The Life of Pablo" type="button">TLOP</button>
-        <button class="chip-btn" data-cover-q="Kanye West 808s Heartbreak" type="button">808s</button>
-        <button class="chip-btn" data-cover-q="Kanye West The College Dropout" type="button">College Dropout</button>
-        <button class="chip-btn" data-cover-q="Kanye West Late Registration" type="button">Late Registration</button>
-        <button class="chip-btn" data-cover-q="Kanye West Donda" type="button">Donda</button>
-        <button class="chip-btn" data-cover-q="Kanye West ye" type="button">ye</button>
-        <button class="chip-btn" data-cover-q="Kids See Ghosts" type="button">Kids See Ghosts</button>
-        <button class="chip-btn" data-cover-q="Kanye West Watch the Throne" type="button">Watch the Throne</button>
-        <button class="chip-btn" data-cover-q="Kanye West Jesus Is King" type="button">Jesus Is King</button>
-        <button class="chip-btn" data-cover-q="¥$ Vultures 1" type="button">VULTURES 1</button>
-        <button class="chip-btn" data-cover-q="¥$ Vultures 2" type="button">VULTURES 2</button>
+        <button class="chip-btn" data-kanye-all="true" data-cover-q="Kanye West" type="button">Kanye West (All)</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="Yeezus" data-cover-q="Kanye West Yeezus" type="button">Yeezus</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="Graduation" data-cover-q="Kanye West Graduation" type="button">Graduation</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="My Beautiful Dark Twisted Fantasy" data-cover-q="Kanye West My Beautiful Dark Twisted Fantasy" type="button">MBDTF</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="The Life of Pablo" data-cover-q="Kanye West The Life of Pablo" type="button">TLOP</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="808s & Heartbreak" data-cover-q="Kanye West 808s & Heartbreak" type="button">808s</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="The College Dropout" data-cover-q="Kanye West The College Dropout" type="button">College Dropout</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="Late Registration" data-cover-q="Kanye West Late Registration" type="button">Late Registration</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="Donda" data-cover-q="Kanye West Donda" type="button">Donda</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="ye" data-cover-q="Kanye West ye" type="button">ye</button>
+        <button class="chip-btn" data-cover-artist="KIDS SEE GHOSTS" data-cover-album="KIDS SEE GHOSTS" data-cover-q="KIDS SEE GHOSTS" type="button">Kids See Ghosts</button>
+        <button class="chip-btn" data-cover-artist="JAY-Z & Kanye West" data-cover-album="Watch the Throne" data-cover-q="JAY-Z Kanye West Watch the Throne" type="button">Watch the Throne</button>
+        <button class="chip-btn" data-cover-artist="Kanye West" data-cover-album="JESUS IS KING" data-cover-q="Kanye West JESUS IS KING" type="button">Jesus Is King</button>
+        <button class="chip-btn" data-cover-artist="¥$" data-cover-album="VULTURES 1" data-cover-q="¥$ VULTURES 1" type="button">VULTURES 1</button>
+        <button class="chip-btn" data-cover-artist="¥$" data-cover-album="VULTURES 2" data-cover-q="¥$ VULTURES 2" type="button">VULTURES 2</button>
       </div>
       <p class="cover-status hidden" id="coverSearchStatus"></p>
       <div class="cover-grid" id="coverGrid"></div>
@@ -488,7 +513,7 @@
       </div>
     </div>
 
-    <p class="settings-about">Playwave v1.9 · On-device &amp; home-server player</p>
+    <p class="settings-about">Playwave v2.0 · On-device &amp; home-server player</p>
   </div>
 </div>
 

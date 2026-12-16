@@ -224,27 +224,83 @@ window.PhoneYT = (() => {
   }
 
   const CLIENT_UAS = {
-    ANDROID: "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip",
-    IOS: "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
-    TV_EMBEDDED: "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+    ANDROID_VR: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+    IOS: "com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)",
+    ANDROID: "com.google.android.youtube/21.03.36(Linux; U; Android 16; en_US; SM-S908E Build/TP1A.220624.014) gzip",
+    TV_SIMPLY: "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
     WEB: navigator.userAgent,
   };
 
   // ---------- YouTube.js (lazy) ----------
 
+  function ensureEvaluator() {
+    if (!window.YTJS || !YTJS.Platform || !YTJS.Platform.shim) return;
+    YTJS.Platform.shim.eval = async (data, env) => {
+      const code = /\breturn\s+process\(/.test(data.output)
+        ? data.output
+        : `${data.output}\nreturn { ${[
+            env && env.n ? `n: exportedVars.nFunction("${env.n}")` : "",
+            env && env.sig ? `sig: exportedVars.sigFunction("${env.sig}")` : "",
+          ].filter(Boolean).join(", ")} };`;
+      return new Function(code)();
+    };
+  }
+
   let ytjsLoading = null;
   function loadYtjs() {
-    if (window.YTJS) return Promise.resolve();
+    if (window.YTJS) {
+      ensureEvaluator();
+      return Promise.resolve();
+    }
     if (!ytjsLoading) {
       ytjsLoading = new Promise((resolve, reject) => {
         const s = document.createElement("script");
         s.src = "js/lib/ytjs.bundle.min.js";
-        s.onload = resolve;
+        s.onload = () => {
+          ensureEvaluator();
+          resolve();
+        };
         s.onerror = () => reject(new Error("Couldn't load the YouTube engine."));
         document.head.appendChild(s);
       });
     }
     return ytjsLoading;
+  }
+
+  // Best-effort square cover art from YouTube's video thumbnail.
+  async function fetchThumbCover(info) {
+    try {
+      const thumbs = info && info.basic_info && info.basic_info.thumbnail;
+      if (!Array.isArray(thumbs) || !thumbs.length) return null;
+      const best = thumbs.slice().sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+      if (!best || !best.url) return null;
+      const buf = await downloadStream(best.url, navigator.userAgent, null);
+      const blob = new Blob([buf], { type: "image/jpeg" });
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onerror = reject;
+        r.onload = () => resolve(r.result);
+        r.readAsDataURL(blob);
+      });
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onerror = () => resolve(null);
+        img.onload = () => {
+          const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+          const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
+          const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+          const out = Math.min(side, 512);
+          const c = document.createElement("canvas");
+          c.width = out;
+          c.height = out;
+          c.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, out, out);
+          resolve(c.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = dataUrl;
+      });
+    } catch {
+      return null;
+    }
   }
 
   function videoIdFrom(raw) {
@@ -318,27 +374,40 @@ window.PhoneYT = (() => {
     let buffer = null;
     let lastStage = "extract";
     let lastErr = null;
+    const STAGE_RANK = { extract: 1, decipher: 2, stream: 3 };
+    const recordErr = (stage, err) => {
+      if (!lastErr || STAGE_RANK[stage] >= STAGE_RANK[lastStage]) {
+        lastStage = stage;
+        lastErr = err;
+      }
+    };
 
-    for (const client of ["ANDROID", "IOS", "TV_EMBEDDED", "WEB"]) {
+    for (const client of ["ANDROID_VR", "IOS", "TV_SIMPLY", "ANDROID", "WEB"]) {
       let curInfo = null;
       let curFormat = null;
       try {
-        curInfo = await yt.getBasicInfo(id, client === "WEB" ? undefined : client);
+        curInfo = await yt.getBasicInfo(id, client === "WEB" ? undefined : { client });
         curFormat = curInfo.chooseFormat({ type: "audio", quality: "best" });
         if (!curFormat) throw new Error("no playable audio for that video");
       } catch (err) {
-        lastStage = "extract";
-        lastErr = err;
+        recordErr("extract", err);
         continue;
       }
 
-      let url;
+      let url = "";
       try {
-        url = curFormat.decipher(yt.session.player) || curFormat.url;
-        if (!url) throw new Error("couldn't resolve audio URL");
+        url = await curFormat.decipher(yt.session.player);
       } catch (err) {
-        lastStage = "decipher";
-        lastErr = err;
+        if (typeof curFormat.url === "string" && /^https?:\/\//i.test(curFormat.url)) {
+          url = curFormat.url;
+        } else {
+          recordErr("decipher", err);
+          continue;
+        }
+      }
+
+      if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
+        recordErr("decipher", new Error("No downloadable audio URL returned by YouTube"));
         continue;
       }
 
@@ -349,8 +418,7 @@ window.PhoneYT = (() => {
         format = curFormat;
         break;
       } catch (err) {
-        lastStage = "stream";
-        lastErr = err;
+        recordErr("stream", err);
       }
     }
 
@@ -358,12 +426,14 @@ window.PhoneYT = (() => {
       throw stageError(lastStage, lastErr || new Error("no playable audio for that video"));
     }
 
+    const cover = await fetchThumbCover(info);
     const mime = (format.mime_type || "audio/mp4").split(";")[0].trim();
     const song = {
       id: `yt:${id}`,
       title: (info.basic_info && info.basic_info.title) || "YouTube audio",
       artist: (info.basic_info && info.basic_info.author) || "YouTube",
       duration: (info.basic_info && info.basic_info.duration) || null,
+      cover,
       mime,
       blob: new Blob([buffer], { type: mime }),
       savedAt: Date.now(),
