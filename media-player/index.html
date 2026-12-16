@@ -280,6 +280,14 @@
         </button>
       </div>
 
+      <div class="quality-row">
+        <button class="quality-badge hidden" id="sheetQualityBadge" type="button" title="Audio quality info">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v16a1 1 0 1 1-2 0V4a1 1 0 0 1 1-1zm-4 4a1 1 0 0 1 1 1v8a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1zm8 0a1 1 0 0 1 1 1v8a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1zm-12 3a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zm16 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1z"/></svg>
+          <span id="sheetQualityText">AUDIO</span>
+        </button>
+      </div>
+      <div class="quality-details hidden" id="sheetQualityDetails"></div>
+
       <div class="np-sheet-seek">
         <input type="range" class="slider sheet-slider" id="sheetSeekBar" min="0" max="1000" value="0" step="1" aria-label="Seek">
         <div class="np-sheet-times">
@@ -313,7 +321,7 @@
 
 <!-- ======================= EDIT SONG MODAL ======================= -->
 <div class="modal-backdrop hidden" id="editModal">
-  <div class="modal">
+  <div class="modal edit-modal">
     <div class="sheet-handle mobile-only" aria-hidden="true"></div>
     <h2>Edit song</h2>
     <div class="edit-cover-row">
@@ -321,16 +329,47 @@
         <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
       </div>
       <div class="edit-cover-actions">
-        <button class="pill-btn" id="editPickCoverBtn" type="button">Choose cover art</button>
+        <div class="edit-cover-btns">
+          <button class="pill-btn" id="editPickCoverBtn" type="button">From phone</button>
+          <button class="pill-btn subtle" id="editBrowseCoverBtn" type="button">Browse covers</button>
+        </div>
         <button class="text-btn" id="editResetCoverBtn" type="button">Reset to default</button>
       </div>
     </div>
+
+    <div class="cover-browser hidden" id="coverBrowser">
+      <div class="cover-search-bar">
+        <input type="text" id="coverSearchInput" class="text-input" placeholder="Search artist or album…" autocomplete="off">
+        <button class="pill-btn solid" id="coverSearchBtn" type="button">Search</button>
+      </div>
+      <div class="cover-chips" id="coverChips">
+        <button class="chip-btn" data-cover-q="Kanye West" type="button">Kanye West (All)</button>
+        <button class="chip-btn" data-cover-q="Kanye West Yeezus" type="button">Yeezus</button>
+        <button class="chip-btn" data-cover-q="Kanye West Graduation" type="button">Graduation</button>
+        <button class="chip-btn" data-cover-q="Kanye West My Beautiful Dark Twisted Fantasy" type="button">MBDTF</button>
+        <button class="chip-btn" data-cover-q="Kanye West The Life of Pablo" type="button">TLOP</button>
+        <button class="chip-btn" data-cover-q="Kanye West 808s Heartbreak" type="button">808s</button>
+        <button class="chip-btn" data-cover-q="Kanye West The College Dropout" type="button">College Dropout</button>
+        <button class="chip-btn" data-cover-q="Kanye West Late Registration" type="button">Late Registration</button>
+        <button class="chip-btn" data-cover-q="Kanye West Donda" type="button">Donda</button>
+        <button class="chip-btn" data-cover-q="Kanye West ye" type="button">ye</button>
+        <button class="chip-btn" data-cover-q="Kids See Ghosts" type="button">Kids See Ghosts</button>
+        <button class="chip-btn" data-cover-q="Kanye West Watch the Throne" type="button">Watch the Throne</button>
+        <button class="chip-btn" data-cover-q="Kanye West Jesus Is King" type="button">Jesus Is King</button>
+        <button class="chip-btn" data-cover-q="¥$ Vultures 1" type="button">VULTURES 1</button>
+        <button class="chip-btn" data-cover-q="¥$ Vultures 2" type="button">VULTURES 2</button>
+      </div>
+      <p class="cover-status hidden" id="coverSearchStatus"></p>
+      <div class="cover-grid" id="coverGrid"></div>
+    </div>
+
     <label class="field-label" for="editArtistInput">Artist / Author</label>
     <input type="text" id="editArtistInput" class="text-input" placeholder="Artist name" autocomplete="off">
     <label class="field-label field-gap" for="editTitleInput">Title</label>
     <input type="text" id="editTitleInput" class="text-input" placeholder="Song title" autocomplete="off">
     <label class="field-label field-gap" for="editAlbumInput">Album</label>
     <input type="text" id="editAlbumInput" class="text-input" placeholder="Album name" autocomplete="off">
+    <div class="edit-audio-info hidden" id="editAudioInfo"></div>
     <div class="modal-actions">
       <button class="text-btn danger-text" id="editRemoveBtn" type="button">Remove</button>
       <span class="spacer"></span>
@@ -449,7 +488,7 @@
       </div>
     </div>
 
-    <p class="settings-about">Playwave v1.8 · On-device &amp; home-server player</p>
+    <p class="settings-about">Playwave v1.9 · On-device &amp; home-server player</p>
   </div>
 </div>
 

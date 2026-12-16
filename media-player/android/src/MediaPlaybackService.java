@@ -13,12 +13,17 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.util.Base64;
 
 /**
  * Foreground media service powering Playwave's Android notification card,
- * lock-screen player, and Samsung One UI Now Bar / status-bar pill.
+ * lock-screen player, and Samsung One UI Now Bar / expanded media player.
+ *
+ * Supplies duration, live playback position, seek support, high-res artwork,
+ * Playwave's monochrome emblem, and Shuffle + Like custom actions so One UI
+ * renders the full 5-button expanded media layout and live seek bar.
  */
 public class MediaPlaybackService extends Service {
 
@@ -35,6 +40,8 @@ public class MediaPlaybackService extends Service {
     private static final String ACTION_PREV = "com.playwave.app.ACTION_PREV";
     private static final String ACTION_TOGGLE = "com.playwave.app.ACTION_TOGGLE";
     private static final String ACTION_NEXT = "com.playwave.app.ACTION_NEXT";
+    private static final String ACTION_SHUFFLE = "com.playwave.app.ACTION_SHUFFLE";
+    private static final String ACTION_LIKE = "com.playwave.app.ACTION_LIKE";
     private static final String ACTION_STOP = "com.playwave.app.ACTION_STOP";
 
     private static final class MediaState {
@@ -42,6 +49,10 @@ public class MediaPlaybackService extends Service {
         String artist = "";
         String album = "";
         boolean playing = false;
+        long positionMs = 0L;
+        long durationMs = 0L;
+        boolean shuffle = false;
+        boolean liked = false;
         Bitmap cover = null;
         String coverDataUrl = null;
     }
@@ -58,12 +69,17 @@ public class MediaPlaybackService extends Service {
     }
 
     public static void update(Context ctx, String title, String artist, String album,
-            boolean playing, String coverDataUrl) {
+            boolean playing, long positionMs, long durationMs,
+            boolean shuffle, boolean liked, String coverDataUrl) {
         synchronized (latest) {
             latest.title = (title != null && title.length() > 0) ? title : "Playwave";
             latest.artist = artist != null ? artist : "";
             latest.album = album != null ? album : "";
             latest.playing = playing;
+            latest.positionMs = Math.max(0L, positionMs);
+            latest.durationMs = Math.max(0L, durationMs);
+            latest.shuffle = shuffle;
+            latest.liked = liked;
             if (coverDataUrl == null || coverDataUrl.length() == 0) {
                 latest.coverDataUrl = null;
                 latest.cover = null;
@@ -117,6 +133,15 @@ public class MediaPlaybackService extends Service {
         }
     }
 
+    private int drawableRes(String name, int fallback) {
+        try {
+            int id = getResources().getIdentifier(name, "drawable", getPackageName());
+            return id != 0 ? id : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -139,6 +164,10 @@ public class MediaPlaybackService extends Service {
             dispatchAction("toggle");
         } else if (ACTION_NEXT.equals(action)) {
             dispatchAction("next");
+        } else if (ACTION_SHUFFLE.equals(action)) {
+            dispatchAction("shuffle");
+        } else if (ACTION_LIKE.equals(action)) {
+            dispatchAction("like");
         }
         refreshNotification();
         return START_NOT_STICKY;
@@ -221,6 +250,13 @@ public class MediaPlaybackService extends Service {
                 @Override public void onSkipToPrevious() { dispatchAction("prev"); }
                 @Override public void onSkipToNext() { dispatchAction("next"); }
                 @Override public void onStop() { dispatchAction("stop"); shutdown(); }
+                @Override public void onSeekTo(long pos) {
+                    dispatchAction("seek:" + Math.max(0L, pos));
+                }
+                @Override public void onCustomAction(String action, Bundle extras) {
+                    if (ACTION_SHUFFLE.equals(action)) dispatchAction("shuffle");
+                    else if (ACTION_LIKE.equals(action)) dispatchAction("like");
+                }
             });
             mediaSession.setActive(true);
         } catch (Exception ignored) {
@@ -232,14 +268,31 @@ public class MediaPlaybackService extends Service {
         String artist;
         String album;
         boolean playing;
+        long positionMs;
+        long durationMs;
+        boolean shuffle;
+        boolean liked;
         Bitmap cover;
         synchronized (latest) {
             title = latest.title;
             artist = latest.artist;
             album = latest.album;
             playing = latest.playing;
+            positionMs = latest.positionMs;
+            durationMs = latest.durationMs;
+            shuffle = latest.shuffle;
+            liked = latest.liked;
             cover = latest.cover;
         }
+
+        int shuffleIcon = drawableRes(
+            shuffle ? "ic_action_shuffle_on" : "ic_action_shuffle",
+            android.R.drawable.ic_menu_sort_by_size
+        );
+        int likeIcon = drawableRes(
+            liked ? "ic_action_like_on" : "ic_action_like",
+            android.R.drawable.btn_star_big_off
+        );
 
         if (mediaSession != null) {
             try {
@@ -247,8 +300,12 @@ public class MediaPlaybackService extends Service {
                     .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album);
+                if (durationMs > 0L) {
+                    mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs);
+                }
                 if (cover != null) {
                     mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover);
+                    mb.putBitmap(MediaMetadata.METADATA_KEY_ART, cover);
                 }
                 mediaSession.setMetadata(mb.build());
 
@@ -257,28 +314,44 @@ public class MediaPlaybackService extends Service {
                     | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                     | PlaybackState.ACTION_SKIP_TO_NEXT
+                    | PlaybackState.ACTION_SEEK_TO
                     | PlaybackState.ACTION_STOP;
-                PlaybackState pb = new PlaybackState.Builder()
+                PlaybackState.Builder pb = new PlaybackState.Builder()
                     .setActions(actions)
                     .setState(
                         playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                        durationMs > 0L ? positionMs : PlaybackState.PLAYBACK_POSITION_UNKNOWN,
                         playing ? 1.0f : 0.0f
-                    )
-                    .build();
-                mediaSession.setPlaybackState(pb);
+                    );
+
+                // Android 13+ / One UI expanded card slots: [Custom 0 = Shuffle, Prev, Play, Next, Custom 1 = Like]
+                pb.addCustomAction(
+                    new PlaybackState.CustomAction.Builder(
+                        ACTION_SHUFFLE,
+                        shuffle ? "Shuffle on" : "Shuffle",
+                        shuffleIcon
+                    ).build()
+                );
+                pb.addCustomAction(
+                    new PlaybackState.CustomAction.Builder(
+                        ACTION_LIKE,
+                        liked ? "Liked" : "Like",
+                        likeIcon
+                    ).build()
+                );
+
+                mediaSession.setPlaybackState(pb.build());
                 mediaSession.setActive(true);
             } catch (Exception ignored) {
             }
         }
 
-        Notification notif = buildNotification(title, artist, playing, cover);
+        Notification notif = buildNotification(title, artist, playing, shuffle, liked, shuffleIcon, likeIcon, cover);
         if (notif == null) return;
 
         if (playing || !isForeground) {
             startAsForeground(notif);
             if (!playing) {
-                // Keep the notification visible & controllable while paused, but allow swipe-dismiss.
                 try {
                     stopForeground(false);
                     isForeground = false;
@@ -320,7 +393,8 @@ public class MediaPlaybackService extends Service {
         return PendingIntent.getService(this, reqCode, i, flags);
     }
 
-    private Notification buildNotification(String title, String artist, boolean playing, Bitmap cover) {
+    private Notification buildNotification(String title, String artist, boolean playing,
+            boolean shuffle, boolean liked, int shuffleIcon, int likeIcon, Bitmap cover) {
         try {
             Notification.Builder b = new Notification.Builder(this);
             if (Build.VERSION.SDK_INT >= 26) {
@@ -328,6 +402,9 @@ public class MediaPlaybackService extends Service {
                     Notification.Builder.class
                         .getMethod("setChannelId", String.class)
                         .invoke(b, CHANNEL_ID);
+                    Notification.Builder.class
+                        .getMethod("setColorized", boolean.class)
+                        .invoke(b, true);
                 } catch (Exception ignored) {
                 }
             }
@@ -338,7 +415,8 @@ public class MediaPlaybackService extends Service {
             if (Build.VERSION.SDK_INT >= 23) openFlags |= FLAG_IMMUTABLE;
             PendingIntent openPi = PendingIntent.getActivity(this, 0, openIntent, openFlags);
 
-            b.setSmallIcon(playing ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause);
+            int smallIcon = drawableRes("ic_stat_playwave", android.R.drawable.ic_media_play);
+            b.setSmallIcon(smallIcon);
             b.setContentTitle(title);
             b.setContentText(artist);
             b.setContentIntent(openPi);
@@ -351,6 +429,8 @@ public class MediaPlaybackService extends Service {
             } catch (Exception ignored) {
             }
 
+            // 5 notification actions for older Android fallback alongside MediaSession CustomActions
+            b.addAction(shuffleIcon, shuffle ? "Shuffle on" : "Shuffle", serviceAction(ACTION_SHUFFLE, 4));
             b.addAction(android.R.drawable.ic_media_previous, "Previous", serviceAction(ACTION_PREV, 1));
             b.addAction(
                 playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
@@ -358,6 +438,7 @@ public class MediaPlaybackService extends Service {
                 serviceAction(ACTION_TOGGLE, 2)
             );
             b.addAction(android.R.drawable.ic_media_next, "Next", serviceAction(ACTION_NEXT, 3));
+            b.addAction(likeIcon, liked ? "Liked" : "Like", serviceAction(ACTION_LIKE, 5));
 
             if (mediaSession != null) {
                 try {
@@ -368,7 +449,7 @@ public class MediaPlaybackService extends Service {
                         .invoke(style, mediaSession.getSessionToken());
                     mediaStyleCls
                         .getMethod("setShowActionsInCompactView", int[].class)
-                        .invoke(style, (Object) new int[] { 0, 1, 2 });
+                        .invoke(style, (Object) new int[] { 1, 2, 3 });
                     Notification.Builder.class
                         .getMethod("setStyle", Class.forName("android.app.Notification$Style"))
                         .invoke(b, style);

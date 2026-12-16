@@ -10,5 +10,5 @@ sdkInfo:
 packageInfo:
   forcedPackageId: '127'
 versionInfo:
-  versionCode: '9'
-  versionName: '1.8'
+  versionCode: '10'
+  versionName: '1.9'

@@ -100,31 +100,142 @@
   const isEditable = (track) =>
     Boolean(track && (track.source === "local" || track.source === "saved"));
 
+  function compressDataUrl(dataUrl, maxSize = 512) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format"));
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
+        const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+        const out = Math.min(side, maxSize);
+        const canvas = document.createElement("canvas");
+        canvas.width = out;
+        canvas.height = out;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+        resolve(canvas.toDataURL("image/jpeg", 0.86));
+      };
+      img.src = dataUrl;
+    });
+  }
+
   // Center-crop and downscale a picked image to <= 512x512 JPEG data URL so
   // IndexedDB stays compact and MediaSession artwork loads instantly.
   function compressCoverImage(file, maxSize = 512) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("Couldn't read that image"));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("Unsupported image format"));
-        img.onload = () => {
-          const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-          const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
-          const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
-          const out = Math.min(side, maxSize);
-          const canvas = document.createElement("canvas");
-          canvas.width = out;
-          canvas.height = out;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
-          resolve(canvas.toDataURL("image/jpeg", 0.84));
-        };
-        img.src = reader.result;
-      };
+      reader.onload = () => compressDataUrl(reader.result, maxSize).then(resolve, reject);
       reader.readAsDataURL(file);
     });
+  }
+
+  // Generates a vibrant 512x512 artwork image for tracks without custom cover art
+  // so Android / One UI Now Bar always gets full artwork + accent color extraction.
+  const fallbackArtCache = new Map();
+  function getTrackArtworkDataUrl(track) {
+    if (!track) return "";
+    if (track.cover) return track.cover;
+    const key = `${track.artist || ""}|${track.title || ""}`;
+    if (fallbackArtCache.has(key)) return fallbackArtCache.get(key);
+    try {
+      const S = 512;
+      const canvas = document.createElement("canvas");
+      canvas.width = S;
+      canvas.height = S;
+      const ctx = canvas.getContext("2d");
+      const h = hashHue((track.artist || "") + (track.title || ""));
+      const h2 = (h + 60) % 360;
+      const g = ctx.createLinearGradient(0, 0, S, S);
+      g.addColorStop(0, `hsl(${h}, 72%, 46%)`);
+      g.addColorStop(1, `hsl(${h2}, 78%, 26%)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+
+      // Subtle glossy sheen + centered musical note emblem
+      const rg = ctx.createRadialGradient(S * 0.28, S * 0.22, 16, S * 0.5, S * 0.5, S * 0.72);
+      rg.addColorStop(0, "rgba(255,255,255,0.20)");
+      rg.addColorStop(1, "rgba(0,0,0,0.22)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, S, S);
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.arc(S * 0.37, S * 0.66, 36, 0, Math.PI * 2);
+      ctx.arc(S * 0.63, S * 0.60, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(S * 0.37 + 20, S * 0.30, 18, S * 0.36);
+      ctx.fillRect(S * 0.63 + 20, S * 0.24, 18, S * 0.36);
+      ctx.beginPath();
+      ctx.moveTo(S * 0.37 + 20, S * 0.30);
+      ctx.lineTo(S * 0.63 + 38, S * 0.24);
+      ctx.lineTo(S * 0.63 + 38, S * 0.31);
+      ctx.lineTo(S * 0.37 + 20, S * 0.37);
+      ctx.closePath();
+      ctx.fill();
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+      if (fallbackArtCache.size > 40) fallbackArtCache.clear();
+      fallbackArtCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      return "";
+    }
+  }
+
+  // Infers codec, lossless/HQ tier, bitrate (kbps), and size from track metadata.
+  function getAudioQuality(track) {
+    if (!track) return null;
+    const rawMime = (track.mime || "").toLowerCase();
+    const rawName = (track.fileName || track.url || "").toLowerCase();
+    const extMatch = rawName.match(/\.([a-z0-9]{2,5})(?:[?#]|$)/);
+    const ext = extMatch ? extMatch[1] : "";
+
+    let codec = "AUDIO";
+    let lossless = false;
+    if (ext === "flac" || rawMime.includes("flac")) { codec = "FLAC"; lossless = true; }
+    else if (ext === "wav" || rawMime.includes("wav")) { codec = "WAV"; lossless = true; }
+    else if (ext === "alac" || rawMime.includes("alac")) { codec = "ALAC"; lossless = true; }
+    else if (ext === "aiff" || ext === "aif" || rawMime.includes("aiff")) { codec = "AIFF"; lossless = true; }
+    else if (ext === "mp3" || rawMime.includes("mpeg") || rawMime.includes("mp3")) codec = "MP3";
+    else if (ext === "m4a" || ext === "aac" || rawMime.includes("mp4") || rawMime.includes("aac")) codec = "M4A · AAC";
+    else if (ext === "opus" || rawMime.includes("opus")) codec = "OPUS";
+    else if (ext === "ogg" || rawMime.includes("ogg")) codec = "OGG";
+    else if (ext === "webm" || rawMime.includes("webm")) codec = "WEBM";
+
+    const dur = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : null;
+    const size = Number.isFinite(track.size) && track.size > 0 ? track.size : null;
+    const kbps = size && dur ? Math.round((size * 8) / dur / 1000) : null;
+    const sizeText = size
+      ? size >= 1024 * 1024
+        ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(size / 1024))} KB`
+      : null;
+
+    let tier = "";
+    if (lossless) tier = "Lossless";
+    else if (kbps && kbps >= 256) tier = "High Quality";
+
+    const parts = [codec];
+    if (lossless) parts.push("Lossless");
+    else if (kbps) parts.push(`${kbps} kbps`);
+    if (tier === "High Quality") parts.push("HQ");
+    if (sizeText) parts.push(sizeText);
+
+    const sourceName =
+      { local: "On device", saved: "Saved from YouTube", cloud: "Music server", demo: "Bundled demo" }[track.source] || "Local";
+
+    return {
+      codec,
+      lossless,
+      tier,
+      kbps,
+      sizeText,
+      durationText: dur ? fmtTime(dur) : "Unknown",
+      sourceName,
+      badge: parts.join(" · "),
+    };
   }
 
   const NOTE_SVG =
@@ -144,12 +255,23 @@
     );
   }
 
+  function hasOpenOverlay() {
+    if (document.querySelector(".modal-backdrop:not(.hidden)")) return true;
+    const sheet = $("npSheet");
+    return Boolean(sheet && sheet.classList.contains("open"));
+  }
+
+  function syncToastPosition() {
+    $("toast").classList.toggle("top", hasOpenOverlay());
+  }
+
   let toastTimer = null;
   let toastHideTimer = null;
   function toast(msg, isError = false) {
     const el = $("toast");
     el.textContent = msg;
     el.classList.toggle("error", isError);
+    el.classList.toggle("top", hasOpenOverlay());
     el.classList.remove("hidden");
     el.classList.remove("leaving");
     clearTimeout(toastTimer);
@@ -437,13 +559,23 @@
       try { bridge.clearMedia(); } catch { /* ignore */ }
       return;
     }
+    const durSec = Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration
+      : (Number.isFinite(t.duration) && t.duration > 0 ? t.duration : 0);
+    const posMs = Math.max(0, Math.round((audio.currentTime || 0) * 1000));
+    const durMs = Math.max(0, Math.round(durSec * 1000));
+    const art = getTrackArtworkDataUrl(t);
     try {
       bridge.updateMedia(
         t.title || "Playwave",
         t.artist || "",
         t.album || "",
         !audio.paused,
-        t.cover || ""
+        posMs,
+        durMs,
+        Boolean(state.shuffle),
+        state.likes.has(t.id),
+        art
       );
     } catch {
       /* ignore */
@@ -499,6 +631,7 @@
     if (!currentTrack()) return;
     npSheet.classList.add("open");
     npSheet.setAttribute("aria-hidden", "false");
+    syncToastPosition();
   }
 
   function closeNowPlayingSheet() {
@@ -506,6 +639,41 @@
     npSheet.style.transform = "";
     npSheet.setAttribute("aria-hidden", "true");
   }
+
+  function renderQualityUI(t) {
+    const badge = $("sheetQualityBadge");
+    const details = $("sheetQualityDetails");
+    if (!t) {
+      badge.classList.add("hidden");
+      details.classList.add("hidden");
+      return;
+    }
+    const q = getAudioQuality(t);
+    if (!q) {
+      badge.classList.add("hidden");
+      details.classList.add("hidden");
+      return;
+    }
+    $("sheetQualityText").textContent = q.badge;
+    badge.classList.toggle("lossless", q.lossless);
+    badge.classList.toggle("hq", q.tier === "High Quality");
+    badge.classList.remove("hidden");
+
+    const rows = [
+      ["Format", q.lossless ? `${q.codec} (Lossless)` : q.codec],
+      ["Bitrate", q.kbps ? `${q.kbps} kbps${q.tier === "High Quality" ? " · HQ" : ""}` : "Variable / Streaming"],
+      ["Duration", q.durationText],
+      ["File size", q.sizeText || "Streaming"],
+      ["Source", q.sourceName],
+    ];
+    details.innerHTML = rows
+      .map(([k, v]) => `<div class="qd-item"><span class="qd-k">${esc(k)}</span><span class="qd-v">${esc(v)}</span></div>`)
+      .join("");
+  }
+
+  $("sheetQualityBadge").addEventListener("click", () => {
+    $("sheetQualityDetails").classList.toggle("hidden");
+  });
 
   function updateNowPlaying() {
     const t = currentTrack();
@@ -529,6 +697,7 @@
       $("likeBtn").classList.remove("liked");
       $("sheetLikeBtn").classList.remove("liked");
       miniProgressFill.style.transform = "scaleX(0)";
+      renderQualityUI(null);
       updateAmbientTint(null);
       syncNativeMedia();
       closeNowPlayingSheet();
@@ -547,6 +716,8 @@
     applyCoverEl(art, t);
     applyCoverEl(sheetArt, t);
     updateAmbientTint(t);
+    renderQualityUI(t);
+    if (changed) $("sheetQualityDetails").classList.add("hidden");
     const liked = state.likes.has(t.id);
     $("likeBtn").classList.toggle("liked", liked);
     $("sheetLikeBtn").classList.toggle("liked", liked);
@@ -558,19 +729,41 @@
 
   function updateMediaSession(t) {
     if (!("mediaSession" in navigator)) return;
+    const art = getTrackArtworkDataUrl(t);
     const meta = {
       title: t.title,
       artist: t.artist,
       album: t.album || "",
     };
-    if (t.cover) {
-      meta.artwork = [{ src: t.cover, sizes: "512x512", type: "image/jpeg" }];
+    if (art) {
+      meta.artwork = [{ src: art, sizes: "512x512", type: "image/jpeg" }];
     }
     navigator.mediaSession.metadata = new MediaMetadata(meta);
     navigator.mediaSession.setActionHandler("play", () => audio.play());
     navigator.mediaSession.setActionHandler("pause", () => audio.pause());
     navigator.mediaSession.setActionHandler("previoustrack", prev);
     navigator.mediaSession.setActionHandler("nexttrack", () => next());
+    try {
+      navigator.mediaSession.setActionHandler("seekto", (d) => {
+        if (d && Number.isFinite(d.seekTime) && Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, Math.min(audio.duration, d.seekTime));
+          syncNativeMedia();
+        }
+      });
+    } catch { /* ignore */ }
+    updateMediaSessionPosition();
+  }
+
+  function updateMediaSessionPosition() {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.paused ? 0 : 1,
+        position: Math.min(audio.currentTime || 0, audio.duration),
+      });
+    } catch { /* ignore */ }
   }
 
   // ---------- Player bar & Now Playing sheet wiring ----------
@@ -588,6 +781,7 @@
       state.queue.unshift(cur.id);
       state.queuePos = 0;
     }
+    syncNativeMedia();
   }
 
   function cycleRepeat() {
@@ -611,6 +805,7 @@
     $("likeBtn").classList.toggle("liked", liked);
     $("sheetLikeBtn").classList.toggle("liked", liked);
     if (liked) replay([$("likeBtn"), $("sheetLikeBtn")], "pop");
+    syncNativeMedia();
   }
 
   $("playBtn").addEventListener("click", togglePlay);
@@ -723,6 +918,9 @@
       }
       render();
     }
+    if (t) renderQualityUI(t);
+    updateMediaSessionPosition();
+    syncNativeMedia();
   });
 
   for (const bar of [seekBar, sheetSeekBar]) {
@@ -735,6 +933,8 @@
     bar.addEventListener("change", () => {
       if (audio.duration) audio.currentTime = (bar.value / 1000) * audio.duration;
       seeking = false;
+      updateMediaSessionPosition();
+      syncNativeMedia();
     });
   }
 
@@ -835,6 +1035,9 @@
         artist: "Playwave",
         album: "Playwave Demo",
         duration: d.duration,
+        mime: "audio/ogg",
+        size: null,
+        fileName: d.file,
         cover: null,
         url: `demo/${d.file}`,
         source: "demo",
@@ -860,6 +1063,9 @@
       artist: song.artist,
       album: song.album || "Local files",
       duration: song.duration || null,
+      mime: song.type || (song.blob && song.blob.type) || "",
+      size: song.size || (song.blob && song.blob.size) || null,
+      fileName: song.name || "",
       cover: song.cover || null,
       url: URL.createObjectURL(song.blob),
       source: "local",
@@ -1168,6 +1374,9 @@
       artist: song.artist,
       album: song.album || "Saved from YouTube",
       duration: song.duration,
+      mime: song.mime || (song.blob && song.blob.type) || "audio/mp4",
+      size: (song.blob && song.blob.size) || null,
+      fileName: "",
       cover: song.cover || null,
       url: URL.createObjectURL(song.blob),
       source: "saved",
@@ -1250,8 +1459,87 @@
 
   const editModal = $("editModal");
   const coverPicker = $("coverPicker");
+  const coverBrowser = $("coverBrowser");
+  const coverSearchInput = $("coverSearchInput");
+  const coverGrid = $("coverGrid");
+  const coverSearchStatus = $("coverSearchStatus");
   let editingId = null;
   let editDraftCover = null;
+  let textReqSeq = 0;
+  const nativeTextPending = new Map();
+
+  window.PlaywaveNativeTextDone = (id, ok, errMsg) => {
+    const p = nativeTextPending.get(id);
+    if (!p) return;
+    nativeTextPending.delete(id);
+    if (!ok) {
+      p.reject(new Error(errMsg || "Request failed"));
+      return;
+    }
+    try {
+      p.resolve(window.PlaywaveNative.takeText(id) || "");
+    } catch (e) {
+      p.reject(e);
+    }
+  };
+
+  function fetchTextSmart(url) {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.fetchText === "function") {
+      return new Promise((resolve, reject) => {
+        const id = `txt-${++textReqSeq}-${Date.now()}`;
+        nativeTextPending.set(id, { resolve, reject });
+        try {
+          window.PlaywaveNative.fetchText(id, url);
+        } catch (e) {
+          nativeTextPending.delete(id);
+          reject(e);
+        }
+      });
+    }
+    return fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    });
+  }
+
+  function fetchImageBlobSmart(url) {
+    // Inside Android WebView (file://), XHR has universal access; on http(s), fetch() works cleanly.
+    if (location.protocol === "file:") {
+      return new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open("GET", url, true);
+        x.responseType = "blob";
+        x.onload = () => {
+          if (x.status >= 200 && x.status < 300 && x.response) resolve(x.response);
+          else reject(new Error(`HTTP ${x.status}`));
+        };
+        x.onerror = () => reject(new Error("Network error"));
+        x.send();
+      });
+    }
+    return fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.blob();
+    });
+  }
+
+  function renderEditAudioInfo(t) {
+    const box = $("editAudioInfo");
+    const q = getAudioQuality(t);
+    if (!q) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML =
+      `<div class="eai-head">Audio quality</div>` +
+      `<div class="eai-grid">` +
+      `<span><b>Format</b>${esc(q.lossless ? `${q.codec} (Lossless)` : q.codec)}</span>` +
+      `<span><b>Bitrate</b>${esc(q.kbps ? `${q.kbps} kbps` : "Variable")}</span>` +
+      `<span><b>Duration</b>${esc(q.durationText)}</span>` +
+      `<span><b>Size</b>${esc(q.sizeText || "—")}</span>` +
+      `</div>`;
+  }
 
   function renderEditCoverPreview() {
     const t = byId(editingId);
@@ -1272,17 +1560,122 @@
     $("editArtistInput").value = t.artist || "";
     $("editTitleInput").value = t.title || "";
     $("editAlbumInput").value = t.album || "";
+    coverBrowser.classList.add("hidden");
+    coverGrid.innerHTML = "";
+    coverSearchStatus.classList.add("hidden");
+    const defaultQ = [t.artist, t.album && t.album !== "Local files" && t.album !== "Saved from YouTube" ? t.album : t.title]
+      .filter((x) => x && x !== "Unknown artist")
+      .join(" ")
+      .trim();
+    coverSearchInput.value = defaultQ || "Kanye West";
     renderEditCoverPreview();
+    renderEditAudioInfo(t);
     editModal.classList.remove("hidden");
+    syncToastPosition();
   }
 
   function closeEditModal() {
     editModal.classList.add("hidden");
+    coverBrowser.classList.add("hidden");
     editingId = null;
     editDraftCover = null;
   }
 
+  let coverSearchToken = 0;
+
+  async function searchOnlineCovers(query) {
+    const q = (query || "").trim();
+    if (!q) return;
+    const tok = ++coverSearchToken;
+    coverSearchInput.value = q;
+    coverBrowser.classList.remove("hidden");
+    coverSearchStatus.textContent = `Searching covers for "${q}"…`;
+    coverSearchStatus.classList.remove("hidden");
+    coverGrid.innerHTML = "";
+
+    document.querySelectorAll("#coverChips .chip-btn").forEach((c) => {
+      c.classList.toggle("active", c.dataset.coverQ.toLowerCase() === q.toLowerCase());
+    });
+
+    try {
+      const apiUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=24`;
+      const raw = await fetchTextSmart(apiUrl);
+      if (tok !== coverSearchToken) return;
+      const data = JSON.parse(raw);
+      const seen = new Set();
+      const items = [];
+      for (const r of data.results || []) {
+        if (!r.artworkUrl100) continue;
+        const hiRes = r.artworkUrl100.replace(/100x100bb/g, "600x600bb");
+        if (seen.has(hiRes)) continue;
+        seen.add(hiRes);
+        items.push({
+          thumb: r.artworkUrl100.replace(/100x100bb/g, "300x300bb"),
+          hiRes,
+          album: r.collectionName || "",
+          artist: r.artistName || "",
+        });
+        if (items.length >= 18) break;
+      }
+
+      if (!items.length) {
+        coverSearchStatus.textContent = "No album covers found. Try another artist or album name.";
+        return;
+      }
+
+      coverSearchStatus.classList.add("hidden");
+      for (const item of items) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cover-pick-tile";
+        btn.title = `${item.album} — ${item.artist}`;
+        btn.innerHTML =
+          `<img src="${esc(item.thumb)}" alt="${esc(item.album)}" loading="lazy" referrerpolicy="no-referrer">` +
+          `<span class="cover-pick-cap">${esc(item.album)}</span>`;
+        btn.addEventListener("click", async () => {
+          btn.classList.add("loading");
+          try {
+            const blob = await fetchImageBlobSmart(item.hiRes);
+            editDraftCover = await compressCoverImage(blob, 512);
+            renderEditCoverPreview();
+            const curAlb = $("editAlbumInput").value.trim();
+            if ((!curAlb || curAlb === "Local files" || curAlb === "Saved from YouTube") && item.album) {
+              $("editAlbumInput").value = item.album;
+            }
+            toast(`Selected "${item.album || "cover art"}"`);
+          } catch {
+            toast("Couldn't download that cover", true);
+          } finally {
+            btn.classList.remove("loading");
+          }
+        });
+        coverGrid.appendChild(btn);
+      }
+    } catch {
+      if (tok !== coverSearchToken) return;
+      coverSearchStatus.textContent = "Couldn't reach the cover catalog. Check your internet connection.";
+    }
+  }
+
   $("editPickCoverBtn").addEventListener("click", () => coverPicker.click());
+  $("editBrowseCoverBtn").addEventListener("click", () => {
+    const opening = coverBrowser.classList.contains("hidden");
+    coverBrowser.classList.toggle("hidden");
+    if (opening && !coverGrid.children.length) {
+      searchOnlineCovers(coverSearchInput.value || "Kanye West");
+    }
+  });
+  $("coverSearchBtn").addEventListener("click", () => searchOnlineCovers(coverSearchInput.value));
+  coverSearchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      searchOnlineCovers(coverSearchInput.value);
+    }
+  });
+  document.querySelectorAll("#coverChips .chip-btn").forEach((chip) => {
+    chip.addEventListener("click", () => searchOnlineCovers(chip.dataset.coverQ));
+  });
+
   $("editResetCoverBtn").addEventListener("click", () => {
     editDraftCover = null;
     renderEditCoverPreview();
@@ -1401,6 +1794,7 @@
     applySettings();
     refreshSettingsMeta();
     settingsModal.classList.remove("hidden");
+    syncToastPosition();
   }
   const closeSettingsModal = () => settingsModal.classList.add("hidden");
 
@@ -1497,6 +1891,19 @@
 
   // Android media notification / lock-screen / One UI Now Bar action hook.
   window.PlaywaveNativeAction = (action) => {
+    if (!action) return;
+    if (action.startsWith("seek:")) {
+      const ms = Number(action.slice(5));
+      if (Number.isFinite(ms) && Number.isFinite(audio.duration) && audio.duration > 0) {
+        const sec = Math.max(0, Math.min(audio.duration, ms / 1000));
+        audio.currentTime = sec;
+        const pct = (sec / audio.duration) * 100;
+        syncSeekUI(pct * 10, pct, sec);
+        updateMediaSessionPosition();
+        syncNativeMedia();
+      }
+      return;
+    }
     if (action === "play") {
       if (!currentTrack() && state.tracks.length) playTrack(state.tracks[0].id);
       else audio.play().catch(() => {});
@@ -1508,6 +1915,10 @@
       prev();
     } else if (action === "next") {
       next();
+    } else if (action === "shuffle") {
+      toggleShuffle();
+    } else if (action === "like") {
+      toggleLike();
     } else if (action === "stop") {
       audio.pause();
     }

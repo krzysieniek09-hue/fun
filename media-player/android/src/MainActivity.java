@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
     private boolean askedNotifPerm = false;
     private final ConcurrentHashMap<String, String> downloadResults =
             new ConcurrentHashMap<String, String>();
+    private final ConcurrentHashMap<String, String> textResults =
+            new ConcurrentHashMap<String, String>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -236,10 +238,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateMedia(String title, String artist, String album,
-                boolean playing, String coverDataUrl) {
+                boolean playing, long positionMs, long durationMs,
+                boolean shuffle, boolean liked, String coverDataUrl) {
             ensureNotificationPermission();
             MediaPlaybackService.update(
-                getApplicationContext(), title, artist, album, playing, coverDataUrl
+                getApplicationContext(), title, artist, album,
+                playing, positionMs, durationMs, shuffle, liked, coverDataUrl
             );
         }
 
@@ -252,6 +256,57 @@ public class MainActivity extends Activity {
         public void requestNotificationPermission() {
             askedNotifPerm = false;
             ensureNotificationPermission();
+        }
+
+        /**
+         * Fetches UTF-8 text (e.g. iTunes Search JSON) via HttpURLConnection so
+         * the file:// WebView can search online album covers without CORS issues.
+         */
+        @JavascriptInterface
+        public void fetchText(final String reqId, final String urlStr) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    HttpURLConnection conn = null;
+                    try {
+                        URL u = new URL(urlStr);
+                        conn = (HttpURLConnection) u.openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(20000);
+                        conn.setRequestProperty("Accept", "application/json, */*");
+                        conn.setRequestProperty("User-Agent", "Playwave/1.9 (Android)");
+                        int code = conn.getResponseCode();
+                        if (code < 200 || code >= 300) {
+                            throw new Exception("HTTP " + code);
+                        }
+                        InputStream in = conn.getInputStream();
+                        ByteArrayOutputStream out = new ByteArrayOutputStream(32768);
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                        in.close();
+                        conn.disconnect();
+                        conn = null;
+                        textResults.put(reqId, new String(out.toByteArray(), "UTF-8"));
+                        evalJs("window.PlaywaveNativeTextDone && window.PlaywaveNativeTextDone("
+                            + jsString(reqId) + ",true,null)");
+                    } catch (Exception e) {
+                        if (conn != null) {
+                            try { conn.disconnect(); } catch (Exception ignored) {}
+                        }
+                        String msg = e.getMessage();
+                        if (msg == null || msg.length() == 0) msg = e.getClass().getSimpleName();
+                        evalJs("window.PlaywaveNativeTextDone && window.PlaywaveNativeTextDone("
+                            + jsString(reqId) + ",false," + jsString(msg) + ")");
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String takeText(String reqId) {
+            return textResults.remove(reqId);
         }
 
         /**
