@@ -145,27 +145,75 @@
 
       <!-- LIBRARY VIEW -->
       <section class="view hidden" id="view-library">
-        <div class="lib-hero">
-          <div class="lib-hero-art">
-            <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
-          </div>
-          <div>
-            <p class="lib-hero-kicker">Playlist</p>
-            <h1>All Songs</h1>
-            <p class="lib-hero-meta" id="libMeta">0 songs</p>
-          </div>
+        <div class="lib-filters" id="libFilterBar" role="tablist" aria-label="Library sections">
+          <button class="lib-chip active" data-lib-tab="all" role="tab" aria-selected="true" type="button">All Songs</button>
+          <button class="lib-chip" data-lib-tab="liked" role="tab" aria-selected="false" type="button">Liked Songs</button>
+          <button class="lib-chip" data-lib-tab="albums" role="tab" aria-selected="false" type="button">Albums</button>
+          <button class="lib-chip" data-lib-tab="artists" role="tab" aria-selected="false" type="button">Artists</button>
         </div>
-        <div class="lib-actions">
-          <button class="big-play-btn" id="libPlayAll" title="Play all">
-            <svg viewBox="0 0 24 24"><path d="m7.05 3.606 13.49 7.788a.7.7 0 0 1 0 1.212L7.05 20.394A.7.7 0 0 1 6 19.788V4.212a.7.7 0 0 1 1.05-.606z"/></svg>
-          </button>
-          <button class="icon-btn big" id="libShuffle" title="Shuffle">
-            <svg viewBox="0 0 24 24"><path d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.937z" transform="translate(4 5)"/></svg>
-          </button>
-          <span class="spacer mobile-only"></span>
-          <button class="pill-btn subtle mobile-only" id="libAddBtn">+ Add files</button>
+
+        <div id="libListWrap">
+          <div class="lib-hero" id="libHero">
+            <div class="lib-hero-art" id="libHeroArt">
+              <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
+            </div>
+            <div>
+              <p class="lib-hero-kicker" id="libHeroKicker">Playlist</p>
+              <h1 id="libHeroTitle">All Songs</h1>
+              <p class="lib-hero-meta" id="libMeta">0 songs</p>
+            </div>
+          </div>
+          <div class="lib-actions">
+            <button class="big-play-btn" id="libPlayAll" title="Play all">
+              <svg viewBox="0 0 24 24"><path d="m7.05 3.606 13.49 7.788a.7.7 0 0 1 0 1.212L7.05 20.394A.7.7 0 0 1 6 19.788V4.212a.7.7 0 0 1 1.05-.606z"/></svg>
+            </button>
+            <button class="icon-btn big" id="libShuffle" title="Shuffle">
+              <svg viewBox="0 0 24 24"><path d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.937z" transform="translate(4 5)"/></svg>
+            </button>
+            <span class="spacer mobile-only"></span>
+            <button class="pill-btn subtle mobile-only" id="libAddBtn">+ Add files</button>
+          </div>
+          <div class="track-table" id="libraryTable"></div>
+          <p class="muted-note hidden" id="libEmptyNote"></p>
         </div>
-        <div class="track-table" id="libraryTable"></div>
+
+        <div class="hidden" id="libGridWrap">
+          <div class="lib-entity-grid" id="libGrid"></div>
+          <p class="muted-note hidden" id="libGridEmpty"></p>
+        </div>
+
+        <div class="hidden" id="libDetailWrap">
+          <div class="lib-detail-hero" id="libDetailHero">
+            <button class="lib-detail-back" id="libDetailBack" type="button" aria-label="Back to Library">
+              <svg viewBox="0 0 24 24"><path d="M15.957 2.793a1 1 0 0 1 0 1.414L8.164 12l7.793 7.793a1 1 0 1 1-1.414 1.414L5.336 12l9.207-9.207a1 1 0 0 1 1.414 0z"/></svg>
+              <span id="libDetailBackLabel">Albums</span>
+            </button>
+            <div class="lib-detail-head">
+              <div class="lib-detail-art" id="libDetailArt">
+                <svg viewBox="0 0 24 24"><path d="M6 3h15v15.167a3.5 3.5 0 1 1-3.5-3.5H19V5H8v13.167a3.5 3.5 0 1 1-3.5-3.5H6V3z"/></svg>
+              </div>
+              <div class="lib-detail-info">
+                <p class="lib-hero-kicker" id="libDetailKicker">Album</p>
+                <h1 class="lib-detail-title" id="libDetailTitle">Album</h1>
+                <p class="lib-detail-sub" id="libDetailSub"></p>
+                <p class="lib-hero-meta" id="libDetailMeta"></p>
+              </div>
+            </div>
+            <div class="lib-actions lib-detail-actions">
+              <button class="big-play-btn" id="libDetailPlayAll" title="Play all" type="button">
+                <svg viewBox="0 0 24 24"><path d="m7.05 3.606 13.49 7.788a.7.7 0 0 1 0 1.212L7.05 20.394A.7.7 0 0 1 6 19.788V4.212a.7.7 0 0 1 1.05-.606z"/></svg>
+              </button>
+              <button class="icon-btn big" id="libDetailShuffle" title="Shuffle" type="button">
+                <svg viewBox="0 0 24 24"><path d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.937z" transform="translate(4 5)"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="lib-detail-albums-wrap hidden" id="libDetailAlbumsWrap">
+            <h2 class="lib-sub-title">Albums</h2>
+            <div class="lib-entity-grid compact" id="libDetailAlbums"></div>
+          </div>
+          <div class="track-table" id="libDetailTable"></div>
+        </div>
       </section>
 
     </div>
@@ -180,10 +228,16 @@
       </div>
       <div class="np-meta">
         <span class="np-title" id="npTitle">Not playing</span>
-        <span class="np-artist" id="npArtist">Pick a song to get started</span>
+        <span class="np-artist-row">
+          <span class="np-artist" id="npArtist">Pick a song to get started</span>
+          <span class="np-mini-quality hidden" id="npMiniQuality"></span>
+        </span>
       </div>
       <button class="icon-btn np-edit-btn hidden" id="npEditBtn" title="Edit song info & cover art" aria-label="Edit song">
         <svg viewBox="0 0 24 24"><path d="M16.862 3.487a2.25 2.25 0 0 1 3.182 3.182L8.91 17.803a3 3 0 0 1-1.35.786l-3.22.805a.75.75 0 0 1-.91-.91l.805-3.22a3 3 0 0 1 .786-1.35L16.862 3.487zm1.768 1.414a.75.75 0 0 0-1.06 0L6.435 16.035a1.5 1.5 0 0 0-.393.675l-.504 2.018 2.018-.504a1.5 1.5 0 0 0 .675-.393L19.365 6.697a.75.75 0 0 0 0-1.06l-.735-.736z"/></svg>
+      </button>
+      <button class="icon-btn mini-device-btn mobile-only" id="miniDeviceBtn" title="Audio quality & Up Next" aria-label="Audio quality and Up Next" type="button">
+        <svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h2a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 7.5 20h-2A1.5 1.5 0 0 1 4 18.5v-13zm1.5 0v13h2v-13h-2zM11 4.5A1.5 1.5 0 0 1 12.5 3h6A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-15zm1.5 0v15h6v-15h-6zm3 3a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm0 4.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
       </button>
       <button class="icon-btn like-btn" id="likeBtn" title="Save to liked songs" aria-label="Like song">
         <svg viewBox="0 0 24 24" class="icon-like-off"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.8a8.2 8.2 0 1 1 0 16.4 8.2 8.2 0 0 1 0-16.4zm-.9 3.9v3.4H7.7v1.8h3.4v3.4h1.8v-3.4h3.4v-1.8h-3.4V7.7h-1.8z"/></svg>
@@ -270,6 +324,10 @@
       </div>
     </div>
 
+    <button class="np-lyric-preview hidden" id="sheetLyricPreview" type="button" title="Open synced lyrics">
+      <span id="sheetLyricPreviewText"></span>
+    </button>
+
     <div class="np-sheet-thumb-zone">
       <div class="np-sheet-info">
         <div class="np-sheet-meta">
@@ -325,19 +383,38 @@
         </div>
       </div>
 
-      <section class="np-bottom-card" id="sheetBottomCard" aria-label="Up Next and Audio Info">
+      <section class="np-bottom-card" id="sheetBottomCard" aria-label="Lyrics, Up Next, and Audio Info">
         <div class="np-card-head" id="sheetCardHead">
-          <span class="np-card-title">Up Next &amp; Audio</span>
-          <button class="np-card-expand-btn" id="sheetCardExpandBtn" type="button" title="Expand or collapse" aria-label="Expand Up Next and Audio Info">
+          <span class="np-card-title" id="sheetCardTitle">Lyrics</span>
+          <button class="np-card-expand-btn" id="sheetCardExpandBtn" type="button" title="Expand or collapse" aria-label="Expand Lyrics and Up Next">
             <svg viewBox="0 0 24 24" class="icon-expand"><path d="M14 4h6v6h-1.8V7.07l-4.24 4.24-1.27-1.27 4.24-4.24H14V4zM4 14h1.8v2.93l4.24-4.24 1.27 1.27-4.24 4.24H10V20H4v-6z"/></svg>
             <svg viewBox="0 0 24 24" class="icon-collapse"><path d="M6.3 6.3a1 1 0 0 1 1.4 0L12 10.59l4.3-4.3a1 1 0 1 1 1.4 1.42L13.41 12l4.3 4.3a1 1 0 0 1-1.42 1.4L12 13.41l-4.3 4.3a1 1 0 0 1-1.4-1.42L10.59 12l-4.3-4.3a1 1 0 0 1 0-1.4z"/></svg>
           </button>
         </div>
         <div class="np-card-body">
-          <p class="np-card-subhead">Audio Quality</p>
-          <div class="quality-details" id="sheetQualityDetails"></div>
-          <p class="np-card-subhead">Up Next</p>
-          <div class="np-queue-list" id="sheetQueueList"></div>
+          <div class="np-card-tabs" role="tablist">
+            <button class="np-card-tab active" id="sheetTabLyrics" data-card-tab="lyrics" role="tab" aria-selected="true" type="button">Lyrics</button>
+            <button class="np-card-tab" id="sheetTabQueue" data-card-tab="queue" role="tab" aria-selected="false" type="button">Up Next &amp; Audio</button>
+          </div>
+
+          <div class="np-lyrics-panel" id="sheetLyricsPanel">
+            <div class="np-lyrics-toolbar">
+              <span class="np-lyrics-badge" id="sheetLyricsSource">LRCLIB</span>
+              <div class="np-lyrics-actions">
+                <button class="np-lyrics-btn" id="sheetRetryLyricsBtn" type="button">Retry lookup</button>
+                <button class="np-lyrics-btn" id="sheetEditLyricsBtn" type="button">Edit lyrics</button>
+              </div>
+            </div>
+            <p class="np-lyrics-status hidden" id="sheetLyricsStatus"></p>
+            <div class="np-lyrics-list" id="sheetLyricsList"></div>
+          </div>
+
+          <div class="np-queue-panel hidden" id="sheetQueuePanel">
+            <p class="np-card-subhead">Audio Quality</p>
+            <div class="quality-details" id="sheetQualityDetails"></div>
+            <p class="np-card-subhead">Up Next</p>
+            <div class="np-queue-list" id="sheetQueueList"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -358,7 +435,10 @@
           <button class="pill-btn" id="editPickCoverBtn" type="button">From phone</button>
           <button class="pill-btn subtle" id="editBrowseCoverBtn" type="button">Browse covers</button>
         </div>
-        <button class="text-btn" id="editResetCoverBtn" type="button">Reset to default</button>
+        <div class="edit-cover-subbtns">
+          <button class="text-btn" id="editLyricsShortcutBtn" type="button">Edit lyrics</button>
+          <button class="text-btn" id="editResetCoverBtn" type="button">Reset cover</button>
+        </div>
       </div>
     </div>
 
@@ -545,7 +625,24 @@
       </div>
     </div>
 
-    <p class="settings-about">Playwave v2.1 · On-device &amp; home-server player</p>
+    <p class="settings-about">Playwave v2.2 · On-device &amp; home-server player</p>
+  </div>
+</div>
+
+<!-- ======================= EDIT LYRICS MODAL ======================= -->
+<div class="modal-backdrop hidden" id="lyricsModal">
+  <div class="modal lyrics-modal">
+    <div class="sheet-handle mobile-only" aria-hidden="true"></div>
+    <h2>Edit lyrics</h2>
+    <p class="modal-sub" id="lyricsModalSub">Paste synced LRC timestamps like <code>[00:12.50] Line text</code> or plain lyrics. Saved offline on this device.</p>
+    <label class="field-label" for="lyricsTextarea">Lyrics (LRC or plain text)</label>
+    <textarea id="lyricsTextarea" class="lyrics-textarea" rows="10" placeholder="[00:12.40] Fancy like the things she likes&#10;[00:16.80] I'm losing my, I'm living mine" spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="text-btn danger-text" id="lyricsClearBtn" type="button">Clear</button>
+      <span class="spacer"></span>
+      <button class="text-btn" id="lyricsCancelBtn" type="button">Cancel</button>
+      <button class="pill-btn solid" id="lyricsSaveBtn" type="button">Save lyrics</button>
+    </div>
   </div>
 </div>
 
@@ -555,6 +652,7 @@
 <div class="toast hidden" id="toast"></div>
 
 <script src="js/library-db.js"></script>
+<script src="js/lyrics-db.js"></script>
 <script src="js/phone-yt.js"></script>
 <script src="js/app.js"></script>
 </body>
