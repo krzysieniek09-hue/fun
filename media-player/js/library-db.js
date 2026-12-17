@@ -70,19 +70,29 @@ window.LibraryDB = (() => {
    * Blob: a picked File on Android can be backed by a content:// URI whose
    * permission expires, so we must own a real copy of the audio.
    */
-  async function saveSong({ id, title, artist, album, duration, file }) {
-    const buf = await file.arrayBuffer();
+  async function saveSong({ id, title, artist, album, duration, cover, fingerprint, file, blob, name, type, size }) {
+    let audioBlob = blob;
+    let fileName = name || (file && file.name) || "";
+    let mimeType = type || (file && file.type) || (blob && blob.type) || "";
+    let byteSize = size || (file && file.size) || (blob && blob.size) || 0;
+    if (!audioBlob && file) {
+      const buf = await file.arrayBuffer();
+      audioBlob = new Blob([buf], { type: mimeType || "application/octet-stream" });
+      byteSize = byteSize || audioBlob.size;
+    }
     const song = {
       id,
       title,
       artist,
       album,
       duration: duration || null,
-      name: file.name,
-      type: file.type || "",
-      size: file.size,
+      cover: cover || null,
+      fingerprint: fingerprint || null,
+      name: fileName,
+      type: mimeType,
+      size: byteSize,
       addedAt: Date.now(),
-      blob: new Blob([buf], { type: file.type || "application/octet-stream" }),
+      blob: audioBlob,
     };
     await run("readwrite", (s) => s.put(song));
     requestPersistence();
@@ -112,5 +122,5 @@ window.LibraryDB = (() => {
     await run("readwrite", (s) => s.clear());
   }
 
-  return { saveSong, allSongs, updateSong, removeSong, clearAll };
+  return { saveSong, addSong: saveSong, allSongs, updateSong, removeSong, clearAll };
 })();

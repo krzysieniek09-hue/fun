@@ -1260,6 +1260,7 @@
 
   function addLocalTrack(song) {
     if (byId(song.id)) return false;
+    if (song.fingerprint && state.tracks.some((x) => x.fingerprint === song.fingerprint)) return false;
     state.tracks.push({
       id: song.id,
       title: song.title,
@@ -1270,6 +1271,7 @@
       size: song.size || (song.blob && song.blob.size) || null,
       fileName: song.name || "",
       cover: song.cover || null,
+      fingerprint: song.fingerprint || null,
       url: URL.createObjectURL(song.blob),
       source: "local",
     });
@@ -1482,10 +1484,197 @@
     closeModal();
   });
 
-  // ---------- Save from YouTube ----------
+  // ---------- Save from YouTube & Seal integration ----------
 
   const ytModal = $("ytModal");
   const ytJobs = new Map(); // id -> {title, status, progress, error}
+
+  function hasSealBridge() {
+    return Boolean(window.PlaywaveNative && typeof window.PlaywaveNative.openInSeal === "function");
+  }
+
+  function isSealInstalled() {
+    if (!hasSealBridge() || typeof window.PlaywaveNative.isSealInstalled !== "function") return false;
+    try { return Boolean(window.PlaywaveNative.isSealInstalled()); } catch { return false; }
+  }
+
+  function getSealFolderName() {
+    if (!hasSealBridge() || typeof window.PlaywaveNative.getSealFolderName !== "function") return "";
+    try { return String(window.PlaywaveNative.getSealFolderName() || ""); } catch { return ""; }
+  }
+
+  function refreshSealUI() {
+    const bridge = hasSealBridge();
+    const useSeal = bridge && !state.connected;
+    const installed = bridge ? isSealInstalled() : false;
+    const folder = bridge ? getSealFolderName() : "";
+
+    const panel = $("sealPanel");
+    if (panel) panel.classList.toggle("hidden", !useSeal);
+
+    if (useSeal) {
+      $("ytModalTitle").textContent = "Download with Seal";
+      $("ytModalSub").textContent = installed
+        ? "Paste any YouTube link to open it straight in Seal. Link your Download/Seal folder once so finished songs appear here automatically."
+        : "Playwave uses the open-source Seal app (yt-dlp) to save songs reliably on your phone. Install Seal from GitHub, then link your Download/Seal folder.";
+      $("sealDot").classList.toggle("ok", installed);
+      $("sealDot").classList.toggle("warn", !installed);
+      $("sealStatusText").textContent = installed ? "Seal app installed" : "Seal app not detected";
+      $("sealInstallBtn").classList.toggle("hidden", installed);
+      $("sealFolderStatus").textContent = folder
+        ? `Synced: ${folder} (auto-imports on return)`
+        : "Not linked — tap Pick folder and select Download/Seal";
+      $("sealPickFolderBtn").textContent = folder ? "Change folder" : "Pick folder";
+      $("sealSyncNowBtn").classList.toggle("hidden", !folder);
+      $("ytDownloadBtn").textContent = installed ? "Download with Seal" : "Install Seal";
+    } else {
+      $("ytModalTitle").textContent = "Save a song from YouTube";
+      $("ytModalSub").textContent = state.connected
+        ? "The computer running your Playwave server downloads the audio with yt-dlp " +
+          "and drops it into your music folder. Only save music you have the rights to " +
+          "(your own uploads, Creative Commons, and so on)."
+        : "No server connected, so the audio is downloaded on this device and kept in " +
+          "the app's own storage. Only save music you have the rights to (your own " +
+          "uploads, Creative Commons, and so on).";
+      $("ytDownloadBtn").textContent = "Save to library";
+    }
+
+    // Mirror Seal sync folder controls in Settings -> Library & Server.
+    const settingsRow = $("settingsSealRow");
+    if (settingsRow) {
+      settingsRow.classList.toggle("hidden", !bridge);
+      if (bridge) {
+        $("settingsSealFolderMeta").textContent = folder
+          ? `${folder} · auto-syncs on resume`
+          : "Not linked — pick Download/Seal";
+        $("settingsSealPickBtn").textContent = folder ? "Change" : "Pick";
+        $("settingsSealSyncBtn").classList.toggle("hidden", !folder);
+        $("settingsSealClearBtn").classList.toggle("hidden", !folder);
+      }
+    }
+  }
+
+  function decodeBase64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  // Receives audio imported either from Seal folder sync or Android Share / Open-with intents.
+  window.PlaywaveNativeAudioImport = async (importId, meta, autoPlay) => {
+    try {
+      if (!window.PlaywaveNative || typeof window.PlaywaveNative.takeImportedAudio !== "function") return;
+      const b64 = window.PlaywaveNative.takeImportedAudio(importId);
+      if (!b64) return;
+      const m = typeof meta === "string" ? JSON.parse(meta) : (meta || {});
+      const bytes = decodeBase64ToBytes(b64);
+      const mime = m.mime || "audio/mpeg";
+      const fileName = m.name || `Song-${Date.now()}.m4a`;
+      const size = m.size || bytes.byteLength;
+      const id = `local:${fileName}:${size}`;
+
+      // If already imported, optionally jump to playback when opened directly via Share/View.
+      const existing = byId(id) || (m.fingerprint && state.tracks.find((x) => x.fingerprint === m.fingerprint));
+      if (existing) {
+        if (autoPlay) {
+          playTrack(existing.id);
+          toast(`Playing "${existing.title}"`);
+        }
+        return;
+      }
+
+      const base = fileName.replace(/\.[^.]+$/, "");
+      const dash = base.split(" - ");
+      const fallbackTitle = dash.length > 1 ? dash.slice(1).join(" - ").trim() : base;
+      const fallbackArtist = dash.length > 1 ? dash[0].trim() : "Unknown artist";
+
+      const title = (m.title && String(m.title).trim()) || fallbackTitle || "Untitled";
+      const artist = (m.artist && String(m.artist).trim()) || fallbackArtist || "Unknown artist";
+      const album = (m.album && String(m.album).trim()) || "Local files";
+      const duration = Number.isFinite(Number(m.duration)) && Number(m.duration) > 0 ? Number(m.duration) : null;
+      const cover = m.cover || null;
+      const fingerprint = m.fingerprint || null;
+      const blob = new Blob([bytes], { type: mime });
+
+      let stored;
+      try {
+        stored = await LibraryDB.addSong({
+          id, title, artist, album, duration, cover, fingerprint,
+          blob, name: fileName, type: mime, size,
+        });
+      } catch (err) {
+        console.warn("Couldn't persist imported song", err);
+        stored = { id, title, artist, album, duration, cover, fingerprint, blob, name: fileName, type: mime, size };
+      }
+
+      addLocalTrack(stored);
+      render();
+      refreshSettingsMeta();
+
+      if (autoPlay) {
+        playTrack(stored.id);
+        toast(`Imported & playing "${stored.title}"`);
+      }
+    } catch (err) {
+      console.warn("Native audio import failed", err);
+      if (autoPlay) toast("Couldn't import that audio file", true);
+    }
+  };
+
+  window.PlaywaveSealRefresh = () => {
+    refreshSealUI();
+  };
+
+  window.PlaywaveSealFolderChanged = (folderName) => {
+    refreshSealUI();
+    if (folderName) toast(`Linked "${folderName}" — syncing…`);
+    else toast("Disconnected Seal folder");
+  };
+
+  window.PlaywaveSealSyncDone = (count, silent, errMsg) => {
+    const btn = $("sealSyncNowBtn");
+    const sBtn = $("settingsSealSyncBtn");
+    if (btn) btn.disabled = false;
+    if (sBtn) sBtn.disabled = false;
+    if (errMsg) {
+      if (!silent) toast(errMsg, true);
+      return;
+    }
+    if (count > 0) {
+      toast(`Imported ${count} new song${count === 1 ? "" : "s"} from Seal`);
+    } else if (!silent) {
+      toast("Seal folder is up to date");
+    }
+  };
+
+  function triggerSealSync() {
+    if (!hasSealBridge() || typeof window.PlaywaveNative.scanSealFolder !== "function") return;
+    if (!getSealFolderName()) {
+      window.PlaywaveNative.pickSealFolder();
+      return;
+    }
+    const btn = $("sealSyncNowBtn");
+    const sBtn = $("settingsSealSyncBtn");
+    if (btn) btn.disabled = true;
+    if (sBtn) sBtn.disabled = true;
+    toast("Scanning Seal folder…");
+    window.PlaywaveNative.scanSealFolder();
+  }
+
+  $("sealInstallBtn").addEventListener("click", () => {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.openSealReleases === "function") {
+      window.PlaywaveNative.openSealReleases();
+    } else {
+      window.open("https://github.com/JunkFood02/Seal/releases/latest", "_blank", "noopener");
+    }
+  });
+  $("sealPickFolderBtn").addEventListener("click", () => {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.pickSealFolder === "function") {
+      window.PlaywaveNative.pickSealFolder();
+    }
+  });
+  $("sealSyncNowBtn").addEventListener("click", triggerSealSync);
 
   function openYtModal() {
     // Drop finished/failed jobs from earlier attempts so the list stays clean.
@@ -1493,15 +1682,10 @@
       if (job.status !== "downloading") ytJobs.delete(key);
     }
     renderYtJobs();
-    $("ytModalSub").textContent = state.connected
-      ? "The computer running your Playwave server downloads the audio with yt-dlp " +
-        "and drops it into your music folder. Only save music you have the rights to " +
-        "(your own uploads, Creative Commons, and so on)."
-      : "No server connected, so the audio is downloaded on this device and kept in " +
-        "the app's own storage. Only save music you have the rights to (your own " +
-        "uploads, Creative Commons, and so on).";
+    refreshSealUI();
     $("ytError").classList.add("hidden");
     ytModal.classList.remove("hidden");
+    syncToastPosition();
     $("ytUrlInput").focus();
   }
   const closeYtModal = () => ytModal.classList.add("hidden");
@@ -1536,8 +1720,7 @@
 
   let deviceJobSeq = 0;
 
-  // No server connected: download on this device via PhoneYT (works inside
-  // the Android app's WebView; a normal browser tab gets a clear error).
+  // No server connected (browser fallback): download via PhoneYT.
   async function deviceYtDownload(raw) {
     const key = `device-${++deviceJobSeq}`;
     ytJobs.set(key, { title: raw, status: "downloading", progress: 0, error: null });
@@ -1588,9 +1771,38 @@
 
   async function submitYtDownload() {
     const raw = $("ytUrlInput").value.trim();
-    if (!raw) return;
     const errEl = $("ytError");
     errEl.classList.add("hidden");
+
+    // Inside the Android APK with no music server connected: hand off directly to Seal.
+    if (!state.connected && hasSealBridge()) {
+      if (!isSealInstalled()) {
+        window.PlaywaveNative.openInSeal(raw);
+        toast("Opening Seal on GitHub Releases…");
+        return;
+      }
+      if (!raw) {
+        errEl.textContent = "Paste a YouTube link first.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      const opened = window.PlaywaveNative.openInSeal(raw);
+      if (opened) {
+        $("ytUrlInput").value = "";
+        closeYtModal();
+        const folder = getSealFolderName();
+        toast(
+          folder
+            ? `Sent to Seal — returns auto-sync "${folder}"`
+            : "Sent to Seal — link Download/Seal or share the audio back"
+        );
+      } else {
+        toast("Seal not installed — opening GitHub Releases");
+      }
+      return;
+    }
+
+    if (!raw) return;
     const btn = $("ytDownloadBtn");
     btn.disabled = true;
     if (!state.connected) {
@@ -2181,6 +2393,7 @@
 
   function openSettingsModal() {
     applySettings();
+    refreshSealUI();
     refreshSettingsMeta();
     settingsModal.classList.remove("hidden");
     syncToastPosition();
@@ -2191,6 +2404,18 @@
   $("settingsCloseBtn").addEventListener("click", closeSettingsModal);
   settingsModal.addEventListener("click", (e) => {
     if (e.target === settingsModal) closeSettingsModal();
+  });
+
+  $("settingsSealPickBtn").addEventListener("click", () => {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.pickSealFolder === "function") {
+      window.PlaywaveNative.pickSealFolder();
+    }
+  });
+  $("settingsSealSyncBtn").addEventListener("click", triggerSealSync);
+  $("settingsSealClearBtn").addEventListener("click", () => {
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.clearSealFolder === "function") {
+      window.PlaywaveNative.clearSealFolder();
+    }
   });
 
   for (const btn of [$("themeOledBtn"), $("themeGlassBtn")]) {
@@ -2233,6 +2458,9 @@
         LibraryDB.clearAll().catch(() => {}),
         PhoneYT.clearAll().catch(() => {}),
       ]);
+      if (window.PlaywaveNative && typeof window.PlaywaveNative.resetSealImportCache === "function") {
+        try { window.PlaywaveNative.resetSealImportCache(); } catch { /* ignore */ }
+      }
       const cur = currentTrack();
       for (const t of state.tracks) {
         if (t.source === "local" || t.source === "saved") {
@@ -2367,6 +2595,10 @@
     render();
     restoreLastTrack();
     updateConnBadge();
+    refreshSealUI();
+    if (window.PlaywaveNative && typeof window.PlaywaveNative.onAppReady === "function") {
+      try { window.PlaywaveNative.onAppReady(); } catch { /* ignore */ }
+    }
 
     // 1. If the app is being served by zima-server itself, use it directly.
     // 2. Otherwise reconnect to the last-used server.

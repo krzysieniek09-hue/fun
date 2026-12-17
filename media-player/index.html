@@ -429,17 +429,38 @@
 <div class="modal-backdrop hidden" id="ytModal">
   <div class="modal">
     <div class="sheet-handle mobile-only" aria-hidden="true"></div>
-    <h2>Save a song from YouTube</h2>
+    <h2 id="ytModalTitle">Save a song from YouTube</h2>
     <p class="modal-sub" id="ytModalSub">Paste a link below. Only save music you have the
       rights to (your own uploads, Creative Commons, and so on).</p>
+
+    <div class="seal-panel hidden" id="sealPanel">
+      <div class="seal-row">
+        <div class="seal-status-wrap">
+          <span class="seal-dot" id="sealDot"></span>
+          <span class="seal-status-text" id="sealStatusText">Seal detected</span>
+        </div>
+        <button class="pill-btn subtle hidden" id="sealInstallBtn" type="button">Install Seal</button>
+      </div>
+      <div class="seal-folder-row">
+        <div class="seal-folder-meta">
+          <span class="seal-folder-label">Seal sync folder</span>
+          <span class="seal-folder-value" id="sealFolderStatus">Not selected — tap Pick folder (Download/Seal)</span>
+        </div>
+        <div class="seal-folder-btns">
+          <button class="pill-btn subtle" id="sealPickFolderBtn" type="button">Pick folder</button>
+          <button class="pill-btn hidden" id="sealSyncNowBtn" type="button">Sync Seal folder now</button>
+        </div>
+      </div>
+    </div>
+
     <label class="field-label" for="ytUrlInput">YouTube link</label>
     <input type="text" id="ytUrlInput" class="text-input" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false">
     <p class="modal-error hidden" id="ytError"></p>
     <div class="yt-jobs" id="ytJobs"></div>
     <div class="modal-actions">
       <span class="spacer"></span>
-      <button class="text-btn" id="ytCloseBtn">Close</button>
-      <button class="pill-btn solid" id="ytDownloadBtn">Save to library</button>
+      <button class="text-btn" id="ytCloseBtn" type="button">Close</button>
+      <button class="pill-btn solid" id="ytDownloadBtn" type="button">Save to library</button>
     </div>
   </div>
 </div>
@@ -497,6 +518,17 @@
 
     <div class="settings-section">
       <p class="settings-section-title">Library &amp; Server</p>
+      <div class="settings-row hidden" id="settingsSealRow">
+        <div class="settings-row-text">
+          <span class="settings-label">Seal download folder</span>
+          <span class="settings-sub" id="settingsSealFolderMeta">Not connected</span>
+        </div>
+        <div class="settings-row-actions">
+          <button class="pill-btn subtle" id="settingsSealPickBtn" type="button">Pick</button>
+          <button class="pill-btn subtle hidden" id="settingsSealSyncBtn" type="button">Sync</button>
+          <button class="text-btn danger-text hidden" id="settingsSealClearBtn" type="button">Clear</button>
+        </div>
+      </div>
       <div class="settings-row">
         <div class="settings-row-text">
           <span class="settings-label">On-device storage</span>
@@ -513,7 +545,7 @@
       </div>
     </div>
 
-    <p class="settings-about">Playwave v2.0 · On-device &amp; home-server player</p>
+    <p class="settings-about">Playwave v2.1 · On-device &amp; home-server player</p>
   </div>
 </div>
 

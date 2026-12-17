@@ -879,7 +879,86 @@ svg { fill: currentColor; display: block; }
   margin-top: 24px;
 }
 
-/* ---------- YouTube download jobs ---------- */
+/* ---------- Seal integration & YouTube download jobs ---------- */
+
+.seal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.seal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.seal-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.seal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-subdued);
+}
+.seal-dot.ok { background: var(--accent-bright); box-shadow: 0 0 8px rgba(30, 215, 96, 0.55); }
+.seal-dot.warn { background: #f5b942; }
+
+.seal-status-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-base);
+}
+
+.seal-folder-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.seal-folder-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.seal-folder-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--text-subdued);
+}
+.seal-folder-value {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-base);
+  word-break: break-word;
+}
+
+.seal-folder-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seal-folder-btns .pill-btn {
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
 
 .yt-jobs { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 
@@ -1999,6 +2078,13 @@ svg { fill: currentColor; display: block; }
 }
 .settings-label { font-size: 14.5px; font-weight: 600; color: var(--text-base); }
 .settings-sub { font-size: 12px; color: var(--text-subdued); line-height: 1.35; }
+.settings-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.settings-row-actions .pill-btn { padding: 6px 12px; font-size: 12.5px; }
 
 .settings-toggle-row { cursor: pointer; position: relative; }
 
