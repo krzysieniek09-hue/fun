@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Playwave</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231db954'/%3E%3Cpath d='M8 20.5c4.5-1.4 10.5-1.2 14.5 1M7.5 16c5.5-1.7 12.5-1.4 17 1.2M7 11.5c6.5-2 14.5-1.6 19.5 1.4' stroke='%23000' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='%230a1e14' stroke='%231ed760' stroke-opacity='0.45' stroke-width='1.2'/%3E%3Crect x='6.3' y='11.8' width='2.6' height='8.4' rx='1.3' fill='%231ed760'/%3E%3Crect x='10.5' y='8.2' width='2.6' height='15.6' rx='1.3' fill='%2323e27c'/%3E%3Crect x='14.7' y='5.6' width='2.6' height='20.8' rx='1.3' fill='%232ceb97'/%3E%3Crect x='18.9' y='9.0' width='2.6' height='14.0' rx='1.3' fill='%2333f0ae'/%3E%3Crect x='23.1' y='12.4' width='2.6' height='7.2' rx='1.3' fill='%233af5c0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -19,10 +19,23 @@
   <aside class="sidebar">
     <div class="panel nav-panel">
       <a class="logo" href="#" data-view="home">
-        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-          <circle cx="16" cy="16" r="16" fill="#1db954"/>
-          <path d="M8 20.5c4.5-1.4 10.5-1.2 14.5 1M7.5 16c5.5-1.7 12.5-1.4 17 1.2M7 11.5c6.5-2 14.5-1.6 19.5 1.4"
-                stroke="#000" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <svg class="pw-logo-svg" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <defs>
+            <linearGradient id="pwSideBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#103624"/>
+              <stop offset="100%" stop-color="#06120c"/>
+            </linearGradient>
+            <linearGradient id="pwSideWave" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#18d666"/>
+              <stop offset="100%" stop-color="#3af5c0"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#pwSideBg)" stroke="#1ed760" stroke-opacity="0.42" stroke-width="1.2"/>
+          <rect class="pw-bar b1" x="6.4" y="11.8" width="2.6" height="8.4" rx="1.3" fill="url(#pwSideWave)"/>
+          <rect class="pw-bar b2" x="10.6" y="8.2" width="2.6" height="15.6" rx="1.3" fill="url(#pwSideWave)"/>
+          <rect class="pw-bar b3" x="14.7" y="5.6" width="2.6" height="20.8" rx="1.3" fill="url(#pwSideWave)"/>
+          <rect class="pw-bar b4" x="18.8" y="9.0" width="2.6" height="14.0" rx="1.3" fill="url(#pwSideWave)"/>
+          <rect class="pw-bar b5" x="23.0" y="12.4" width="2.6" height="7.2" rx="1.3" fill="url(#pwSideWave)"/>
         </svg>
         <span>Playwave</span>
       </a>
@@ -76,10 +89,23 @@
     <header class="topbar">
       <div class="topbar-left">
         <a class="mobile-brand" href="#" data-view="home" aria-label="Playwave home">
-          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-            <circle cx="16" cy="16" r="16" fill="#1db954"/>
-            <path d="M8 20.5c4.5-1.4 10.5-1.2 14.5 1M7.5 16c5.5-1.7 12.5-1.4 17 1.2M7 11.5c6.5-2 14.5-1.6 19.5 1.4"
-                  stroke="#000" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <svg class="pw-logo-svg" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <defs>
+              <linearGradient id="pwTopBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#103624"/>
+                <stop offset="100%" stop-color="#06120c"/>
+              </linearGradient>
+              <linearGradient id="pwTopWave" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#18d666"/>
+                <stop offset="100%" stop-color="#3af5c0"/>
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#pwTopBg)" stroke="#1ed760" stroke-opacity="0.42" stroke-width="1.2"/>
+            <rect class="pw-bar b1" x="6.4" y="11.8" width="2.6" height="8.4" rx="1.3" fill="url(#pwTopWave)"/>
+            <rect class="pw-bar b2" x="10.6" y="8.2" width="2.6" height="15.6" rx="1.3" fill="url(#pwTopWave)"/>
+            <rect class="pw-bar b3" x="14.7" y="5.6" width="2.6" height="20.8" rx="1.3" fill="url(#pwTopWave)"/>
+            <rect class="pw-bar b4" x="18.8" y="9.0" width="2.6" height="14.0" rx="1.3" fill="url(#pwTopWave)"/>
+            <rect class="pw-bar b5" x="23.0" y="12.4" width="2.6" height="7.2" rx="1.3" fill="url(#pwTopWave)"/>
           </svg>
           <span>Playwave</span>
         </a>
@@ -146,6 +172,7 @@
       <!-- LIBRARY VIEW -->
       <section class="view hidden" id="view-library">
         <div class="lib-filters" id="libFilterBar" role="tablist" aria-label="Library sections">
+          <span class="lib-chip-slider" id="libChipSlider" aria-hidden="true"></span>
           <button class="lib-chip active" data-lib-tab="all" role="tab" aria-selected="true" type="button">All Songs</button>
           <button class="lib-chip" data-lib-tab="liked" role="tab" aria-selected="false" type="button">Liked Songs</button>
           <button class="lib-chip" data-lib-tab="albums" role="tab" aria-selected="false" type="button">Albums</button>
@@ -625,7 +652,7 @@
       </div>
     </div>
 
-    <p class="settings-about">Playwave v2.2 · On-device &amp; home-server player</p>
+    <p class="settings-about">Playwave v2.3 · On-device &amp; home-server player</p>
   </div>
 </div>
 
@@ -649,7 +676,7 @@
 <input type="file" id="filePicker" multiple accept="audio/*" hidden>
 <input type="file" id="coverPicker" accept="image/*" hidden>
 <audio id="audio" preload="metadata"></audio>
-<div class="toast hidden" id="toast"></div>
+<div class="toast hidden" id="toast"><span id="toastText"></span><button class="toast-action hidden" id="toastAction" type="button"></button></div>
 
 <script src="js/library-db.js"></script>
 <script src="js/lyrics-db.js"></script>

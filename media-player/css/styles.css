@@ -25,6 +25,9 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 *, *::before, *::after {
@@ -1004,31 +1007,50 @@ svg { fill: currentColor; display: block; }
   position: fixed;
   bottom: calc(var(--playerbar-h) + 24px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   background: var(--accent-bright);
   color: #000;
   font-weight: 700;
   font-size: 13.5px;
-  padding: 10px 20px;
+  padding: 10px 18px;
   border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
   z-index: 200;
   pointer-events: none;
-  animation: toast-in 0.22s var(--ease-out);
+  white-space: nowrap;
+  animation: toast-in 0.24s var(--ease-spring);
 }
+.toast.has-action {
+  pointer-events: auto;
+  padding: 6px 8px 6px 16px;
+}
+.toast-action {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.88);
+  color: #1ed760;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1px;
+  transition: transform 0.14s var(--ease-out), background 0.14s ease;
+}
+.toast-action:active { transform: scale(0.92); background: #000000; }
 .toast.top {
   bottom: auto;
   top: calc(14px + var(--safe-top));
-  animation: toast-in-top 0.22s var(--ease-out);
+  animation: toast-in-top 0.24s var(--ease-spring);
 }
 .toast.error { background: var(--danger); color: #fff; }
 @keyframes toast-in {
-  from { opacity: 0; transform: translate3d(-50%, 8px, 0); }
-  to { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  from { opacity: 0; transform: translate3d(-50%, 10px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
 }
 @keyframes toast-in-top {
-  from { opacity: 0; transform: translate3d(-50%, -10px, 0); }
-  to { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  from { opacity: 0; transform: translate3d(-50%, -10px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
 }
 
 /* ---------- Scrollbars ---------- */
@@ -1242,9 +1264,9 @@ svg { fill: currentColor; display: block; }
   pointer-events: none;
   visibility: hidden;
   transition:
-    transform 0.24s var(--ease-out),
-    opacity 0.2s var(--ease-out),
-    visibility 0s linear 0.24s;
+    transform 0.28s var(--ease-out),
+    opacity 0.22s var(--ease-out),
+    visibility 0s linear 0.28s;
   will-change: transform, opacity;
 }
 
@@ -1254,8 +1276,8 @@ svg { fill: currentColor; display: block; }
   pointer-events: auto;
   visibility: visible;
   transition:
-    transform 0.24s var(--ease-out),
-    opacity 0.2s var(--ease-out),
+    transform 0.3s var(--ease-snappy),
+    opacity 0.22s var(--ease-out),
     visibility 0s linear 0s;
 }
 
@@ -1317,10 +1339,10 @@ svg { fill: currentColor; display: block; }
   place-items: center;
   flex: none;
   position: relative;
-  transition: transform 0.14s var(--ease-out), color 0.14s ease;
+  transition: transform 0.16s var(--ease-spring), color 0.14s ease;
 }
 .sheet-icon-btn svg { width: 22px; height: 22px; }
-.sheet-icon-btn:active { transform: scale(0.88); }
+.sheet-icon-btn:active { transform: scale(0.86); }
 .sheet-icon-btn.active { color: var(--accent-bright); }
 .sheet-icon-btn.active::after {
   content: "";
@@ -1358,6 +1380,13 @@ svg { fill: currentColor; display: block; }
   place-items: center;
   overflow: hidden;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transform: scale(1);
+  transition: transform 0.34s var(--ease-spring), box-shadow 0.34s var(--ease-smooth);
+  will-change: transform;
+}
+.np-sheet.is-paused .np-sheet-art {
+  transform: scale(0.92);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 .np-sheet-art svg { width: 34%; height: 34%; color: rgba(0, 0, 0, 0.5); }
 
@@ -1410,21 +1439,27 @@ svg { fill: currentColor; display: block; }
     #ffffff var(--fill, 0%),
     rgba(255, 255, 255, 0.24) var(--fill, 0%)
   );
+  transition: height 0.14s var(--ease-out);
 }
+.sheet-slider:active { height: 5px; }
 .sheet-slider::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   opacity: 1;
   background: #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s var(--ease-spring);
 }
+.sheet-slider:active::-webkit-slider-thumb { transform: scale(1.38); }
 .sheet-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   opacity: 1;
   background: #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s var(--ease-spring);
 }
+.sheet-slider:active::-moz-range-thumb { transform: scale(1.38); }
 .np-sheet-times {
   display: flex;
   justify-content: space-between;
@@ -1793,6 +1828,7 @@ svg { fill: currentColor; display: block; }
 /* ---------- Library Filter Pills, Liked Songs, Albums & Artists ---------- */
 
 .lib-filters {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1802,9 +1838,34 @@ svg { fill: currentColor; display: block; }
 }
 .lib-filters::-webkit-scrollbar { display: none; }
 
+.lib-chip-slider {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, width;
+  transition:
+    transform 0.26s var(--ease-snappy),
+    width 0.26s var(--ease-snappy),
+    opacity 0.14s ease;
+}
+.lib-filters.has-slider .lib-chip-slider { opacity: 1; }
+.lib-filters.no-anim .lib-chip-slider { transition: none; }
+
 .lib-chip {
+  position: relative;
+  z-index: 1;
   flex: none;
-  padding: 8px 15px;
+  height: 34px;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -1812,10 +1873,15 @@ svg { fill: currentColor; display: block; }
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.14s var(--ease-out);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.14s var(--ease-out);
 }
 .lib-chip.active {
   background: var(--accent-bright);
+  border-color: transparent;
+  color: #000000;
+}
+.lib-filters.has-slider .lib-chip.active {
+  background: transparent;
   border-color: transparent;
   color: #000000;
 }
@@ -2165,7 +2231,7 @@ svg { fill: currentColor; display: block; }
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     overflow: hidden;
-    transition: background 0.2s ease;
+    transition: background 0.42s var(--ease-smooth), transform 0.16s var(--ease-out);
   }
   .player-center, .player-right, .np-edit-btn { display: none !important; }
   .now-playing { gap: 10px; cursor: pointer; }
@@ -2291,6 +2357,31 @@ svg { fill: currentColor; display: block; }
   to { opacity: 1; transform: scale(1); }
 }
 
+@keyframes pw-skip-next {
+  from { opacity: 0; transform: translate3d(26px, 0, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pw-skip-prev {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pw-detail-in {
+  from { opacity: 0; transform: translate3d(20px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes pw-detail-back {
+  from { opacity: 0; transform: translate3d(-14px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes pw-card-expand {
+  from { opacity: 0.4; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
 @keyframes pw-modal-in {
   from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
@@ -2303,12 +2394,136 @@ svg { fill: currentColor; display: block; }
 
 @keyframes pw-pop {
   0% { transform: scale(1); }
-  45% { transform: scale(1.24); }
+  38% { transform: scale(1.3); }
+  68% { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
 
+@keyframes pw-unlike {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.82); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pw-like-ring {
+  0% { opacity: 0.85; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.95); }
+}
+
+@keyframes pw-lib-receive {
+  0% { transform: scale(1); }
+  36% { transform: scale(1.2); }
+  70% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pw-lib-glow {
+  0% { opacity: 0.9; transform: scale(0.72); }
+  100% { opacity: 0; transform: scale(1.75); }
+}
+
+@keyframes pw-tap-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.88); }
+  75% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pw-wave-pulse {
+  0%, 100% { transform: scaleY(0.72); }
+  50% { transform: scaleY(1.12); }
+}
+
 @keyframes pw-toast-out {
-  to { opacity: 0; transform: translate3d(-50%, 8px, 0); }
+  to { opacity: 0; transform: translate3d(-50%, 8px, 0) scale(0.96); }
+}
+
+/* ---------- Live Playwave Sound-Wave Logo Pulse ---------- */
+
+.pw-logo-svg .pw-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s var(--ease-out);
+}
+body.is-playing .pw-logo-svg .pw-bar {
+  animation: pw-wave-pulse 0.92s ease-in-out infinite;
+}
+body.is-playing .pw-logo-svg .b1 { animation-delay: 0.00s; animation-duration: 0.98s; }
+body.is-playing .pw-logo-svg .b2 { animation-delay: 0.14s; animation-duration: 0.82s; }
+body.is-playing .pw-logo-svg .b3 { animation-delay: 0.28s; animation-duration: 0.74s; }
+body.is-playing .pw-logo-svg .b4 { animation-delay: 0.10s; animation-duration: 0.88s; }
+body.is-playing .pw-logo-svg .b5 { animation-delay: 0.22s; animation-duration: 1.04s; }
+
+/* ---------- Spotify-style Like Burst & Fly-to-Library Orb ---------- */
+
+.like-btn { position: relative; }
+.like-btn.burst::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 2px solid #1ed760;
+  pointer-events: none;
+  animation: pw-like-ring 0.46s var(--ease-out) forwards;
+}
+.like-btn.burst svg,
+.like-btn.pop svg {
+  animation: pw-pop 0.36s var(--ease-spring);
+}
+.like-btn.unlike svg {
+  animation: pw-unlike 0.24s var(--ease-out);
+}
+
+.like-fly-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 10px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 600;
+  box-shadow: 0 6px 20px rgba(30, 215, 96, 0.45), 0 0 0 2px #1ed760;
+  will-change: transform, opacity;
+}
+.like-fly-orb-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.like-fly-orb-inner svg { width: 16px; height: 16px; color: rgba(0, 0, 0, 0.55); }
+.like-fly-orb-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #1ed760;
+  color: #000000;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.like-fly-orb-badge svg { width: 11px; height: 11px; }
+
+.lib-receive-pulse {
+  position: relative;
+  animation: pw-lib-receive 0.42s var(--ease-spring) !important;
+}
+.lib-receive-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid #1ed760;
+  pointer-events: none;
+  animation: pw-lib-glow 0.52s var(--ease-out) forwards;
 }
 
 /* ---------- Entrances ---------- */
@@ -2318,6 +2533,9 @@ svg { fill: currentColor; display: block; }
 .view:not(.hidden) {
   animation: pw-fade-up 0.2s var(--ease-out) both;
 }
+
+.pw-detail-in { animation: pw-detail-in 0.24s var(--ease-snappy) both; }
+.pw-detail-back { animation: pw-detail-back 0.2s var(--ease-out) both; }
 
 /* Tight 120Hz stagger: only replayed when the library's track IDs change. */
 .stagger > * {
@@ -2337,7 +2555,7 @@ svg { fill: currentColor; display: block; }
 
 .song-card { transition: transform 0.16s var(--ease-out), opacity 0.16s ease; }
 .quick-card { transition: transform 0.16s var(--ease-out), opacity 0.16s ease; }
-.tt-row, .side-track { transition: transform 0.14s var(--ease-out), opacity 0.14s ease; }
+.tt-row, .side-track { transition: transform 0.14s var(--ease-out), opacity 0.14s ease, background 0.14s ease; }
 .circle-btn, .icon-btn, .pill-btn { transition: transform 0.14s var(--ease-out), opacity 0.14s ease, color 0.14s ease; }
 
 @media (hover: hover) {
@@ -2360,13 +2578,19 @@ svg { fill: currentColor; display: block; }
 
 /* ---------- Now playing & modals ---------- */
 
-.np-art.pw-swap, .np-sheet-art.pw-swap { animation: pw-art-in 0.22s var(--ease-out) both; }
-.np-meta.pw-swap { animation: pw-fade-up 0.22s var(--ease-out) both; }
-.like-btn.pop svg { animation: pw-pop 0.26s var(--ease-out); }
+.np-art.pw-swap, .np-sheet-art.pw-swap { animation: pw-art-in 0.24s var(--ease-out) backwards; }
+.np-meta.pw-swap, .np-sheet-meta.pw-swap { animation: pw-fade-up 0.22s var(--ease-out) backwards; }
+.pw-skip-next { animation: pw-skip-next 0.28s var(--ease-snappy) backwards; }
+.pw-skip-prev { animation: pw-skip-prev 0.28s var(--ease-snappy) backwards; }
+.pw-tap-pop { animation: pw-tap-pop 0.26s var(--ease-spring); }
 
-.modal-backdrop:not(.hidden) { animation: pw-fade-in 0.16s var(--ease-out) both; }
+.np-bottom-card.expanded { animation: pw-card-expand 0.24s var(--ease-snappy) both; }
+.np-lyrics-panel:not(.hidden),
+.np-queue-panel:not(.hidden) { animation: pw-fade-up 0.18s var(--ease-out) both; }
+
+.modal-backdrop:not(.hidden) { animation: pw-fade-in 0.18s var(--ease-out) both; }
 .modal-backdrop:not(.hidden) .modal {
-  animation: pw-modal-in 0.22s var(--ease-out) both;
+  animation: pw-modal-in 0.24s var(--ease-snappy) both;
 }
 @media (max-width: 760px) {
   .modal-backdrop:not(.hidden) .modal {
@@ -2576,6 +2800,11 @@ html[data-theme="glass"] .lib-chip {
 html[data-theme="glass"] .lib-chip.active {
   background: var(--accent-bright);
   border-color: var(--accent-bright);
+  color: #000000;
+}
+html[data-theme="glass"] .lib-filters.has-slider .lib-chip.active {
+  background: transparent;
+  border-color: transparent;
   color: #000000;
 }
 

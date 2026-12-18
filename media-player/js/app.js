@@ -268,6 +268,16 @@
     );
   }
 
+  const CHECK_SVG =
+    '<svg viewBox="0 0 24 24"><path d="M9.9 15.9a1 1 0 0 1-.71-.29l-3.1-3.1a1 1 0 1 1 1.42-1.42l2.39 2.4 5.6-5.6a1 1 0 1 1 1.42 1.42l-6.31 6.3a1 1 0 0 1-.71.29z"/></svg>';
+
+  function prefersReducedMotion() {
+    return Boolean(
+      settings.reduceMotion ||
+      (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    );
+  }
+
   function hasOpenOverlay() {
     if (document.querySelector(".modal-backdrop:not(.hidden)")) return true;
     const sheet = $("npSheet");
@@ -280,22 +290,46 @@
 
   let toastTimer = null;
   let toastHideTimer = null;
-  function toast(msg, isError = false) {
+  let toastActionHandler = null;
+
+  function dismissToast() {
     const el = $("toast");
-    el.textContent = msg;
-    el.classList.toggle("error", isError);
-    el.classList.toggle("top", hasOpenOverlay());
-    el.classList.remove("hidden");
-    el.classList.remove("leaving");
     clearTimeout(toastTimer);
     clearTimeout(toastHideTimer);
-    toastTimer = setTimeout(() => {
-      el.classList.add("leaving");
-      toastHideTimer = setTimeout(() => {
-        el.classList.add("hidden");
-        el.classList.remove("leaving");
-      }, 240);
-    }, 3200);
+    el.classList.add("leaving");
+    toastHideTimer = setTimeout(() => {
+      el.classList.add("hidden");
+      el.classList.remove("leaving", "has-action");
+      toastActionHandler = null;
+    }, 200);
+  }
+
+  $("toastAction").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const fn = toastActionHandler;
+    dismissToast();
+    if (typeof fn === "function") fn();
+  });
+
+  function toast(msg, opts = false) {
+    const isError = typeof opts === "boolean" ? opts : Boolean(opts && opts.isError);
+    const actionLabel = typeof opts === "object" && opts ? opts.actionLabel || "" : "";
+    const onAction = typeof opts === "object" && opts ? opts.onAction || null : null;
+    const el = $("toast");
+    const textEl = $("toastText");
+    const actEl = $("toastAction");
+    textEl.textContent = msg;
+    const hasAct = Boolean(actionLabel && typeof onAction === "function");
+    toastActionHandler = hasAct ? onAction : null;
+    actEl.textContent = actionLabel;
+    actEl.classList.toggle("hidden", !hasAct);
+    el.classList.toggle("has-action", hasAct);
+    el.classList.toggle("error", isError);
+    el.classList.toggle("top", hasOpenOverlay());
+    el.classList.remove("hidden", "leaving");
+    clearTimeout(toastTimer);
+    clearTimeout(toastHideTimer);
+    toastTimer = setTimeout(dismissToast, hasAct ? 3800 : 3200);
   }
 
   // ---------- Views ----------
@@ -313,6 +347,9 @@
       state.viewPos = state.viewHistory.length - 1;
     }
     $("content").scrollTop = 0;
+    if (name === "library") {
+      requestAnimationFrame(() => syncLibChipSlider(false));
+    }
     if (name === "search" && window.innerWidth > 760) $("searchInput").focus();
   }
 
@@ -477,29 +514,63 @@
 
   let activeDetailTracks = [];
 
+  function syncLibChipSlider(animate = true) {
+    const bar = $("libFilterBar");
+    const slider = $("libChipSlider");
+    if (!bar || !slider) return;
+    const active = bar.querySelector(".lib-chip.active");
+    if (!active || active.offsetWidth <= 0) return;
+    const noAnim = !animate || prefersReducedMotion();
+    if (noAnim) bar.classList.add("no-anim");
+    slider.style.width = `${active.offsetWidth}px`;
+    slider.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+    bar.classList.add("has-slider");
+    if (noAnim) {
+      void slider.offsetWidth;
+      bar.classList.remove("no-anim");
+    }
+  }
+
+  window.addEventListener("resize", () => {
+    if (!$("view-library").classList.contains("hidden")) syncLibChipSlider(false);
+  });
+
   function openAlbumDetail(key) {
+    staggerThisRender = false;
     state.libTab = "albums";
     state.libDetail = { type: "album", key };
     renderLibrary();
+    if (!prefersReducedMotion()) replay([$("libDetailWrap")], "pw-detail-in");
     $("content").scrollTop = 0;
   }
 
   function openArtistDetail(key) {
+    staggerThisRender = false;
     state.libTab = "artists";
     state.libDetail = { type: "artist", key };
     renderLibrary();
+    if (!prefersReducedMotion()) replay([$("libDetailWrap")], "pw-detail-in");
     $("content").scrollTop = 0;
   }
 
   function closeLibDetail() {
     if (!state.libDetail) return false;
+    staggerThisRender = false;
     state.libDetail = null;
     renderLibrary();
+    if (!prefersReducedMotion()) {
+      const target =
+        state.libTab === "albums" || state.libTab === "artists"
+          ? $("libGridWrap")
+          : $("libListWrap");
+      replay([target], "pw-detail-back");
+    }
     $("content").scrollTop = 0;
     return true;
   }
 
   function openLikedSongsView() {
+    staggerThisRender = false;
     state.libTab = "liked";
     state.libDetail = null;
     showView("library");
@@ -524,6 +595,7 @@
       chip.classList.toggle("active", active);
       chip.setAttribute("aria-selected", active ? "true" : "false");
     });
+    syncLibChipSlider(true);
 
     const listWrap = $("libListWrap");
     const gridWrap = $("libGridWrap");
@@ -1063,6 +1135,8 @@
     }
   }
 
+  let pendingSkipDir = null; // "next" | "prev" | null
+
   function next(auto = false) {
     if (!state.queue.length) return;
     if (auto && state.repeat === "one") {
@@ -1078,6 +1152,7 @@
       }
       pos = 0;
     }
+    pendingSkipDir = "next";
     state.queuePos = pos;
     loadAndPlay();
   }
@@ -1088,12 +1163,16 @@
       audio.currentTime = 0;
       return;
     }
+    pendingSkipDir = "prev";
     state.queuePos =
       state.queuePos <= 0 ? state.queue.length - 1 : state.queuePos - 1;
     loadAndPlay();
   }
 
   function togglePlay() {
+    if (!prefersReducedMotion()) {
+      replay([$("sheetPlayBtn"), $("miniPlayBtn"), $("playBtn")], "pw-tap-pop");
+    }
     if (!currentTrack()) {
       if (state.tracks.length) playTrack(state.tracks[0].id);
       return;
@@ -1181,6 +1260,9 @@
   function openNowPlayingSheet() {
     if (!currentTrack()) return;
     setBottomCardExpanded(false);
+    npSheet.style.transform = "";
+    npSheet.style.opacity = "";
+    npSheet.classList.toggle("is-paused", audio.paused);
     npSheet.classList.add("open");
     npSheet.setAttribute("aria-hidden", "false");
     renderSheetQueue();
@@ -1192,7 +1274,9 @@
     setBottomCardExpanded(false);
     npSheet.classList.remove("open");
     npSheet.style.transform = "";
+    npSheet.style.opacity = "";
     npSheet.setAttribute("aria-hidden", "true");
+    syncToastPosition();
   }
 
   function seekToSeconds(sec) {
@@ -1716,6 +1800,8 @@
       applyCoverEl(sheetArt, null);
       $("likeBtn").classList.remove("liked");
       $("sheetLikeBtn").classList.remove("liked");
+      document.body.classList.remove("is-playing");
+      npSheet.classList.add("is-paused");
       miniProgressFill.style.transform = "scaleX(0)";
       renderQualityUI(null);
       renderSheetQueue();
@@ -1746,8 +1832,24 @@
     const liked = state.likes.has(t.id);
     $("likeBtn").classList.toggle("liked", liked);
     $("sheetLikeBtn").classList.toggle("liked", liked);
+    document.body.classList.toggle("is-playing", !audio.paused);
+    npSheet.classList.toggle("is-paused", audio.paused);
     if (changed) {
-      replay([art, document.querySelector(".np-meta"), sheetArt], "pw-swap");
+      const skipCls =
+        pendingSkipDir === "next"
+          ? "pw-skip-next"
+          : pendingSkipDir === "prev"
+            ? "pw-skip-prev"
+            : "pw-swap";
+      pendingSkipDir = null;
+      if (!prefersReducedMotion()) {
+        const sheetMeta = document.querySelector(".np-sheet-meta");
+        for (const el of [sheetArt, sheetMeta]) {
+          if (el) el.classList.remove("pw-swap", "pw-skip-next", "pw-skip-prev");
+        }
+        replay([art, document.querySelector(".np-meta")], "pw-swap");
+        replay([sheetArt, sheetMeta], skipCls);
+      }
       loadLyricsForTrack(t);
     }
     syncNativeMedia();
@@ -1823,19 +1925,131 @@
     renderSheetQueue();
   }
 
-  function toggleLike() {
+  function findLikeDestination() {
+    const sheetOpen = npSheet && npSheet.classList.contains("open");
+    if (!sheetOpen && !$("view-home").classList.contains("hidden")) {
+      const homeCard = $("homeLikedCard");
+      if (homeCard) {
+        const r = homeCard.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return { el: homeCard, rect: r };
+      }
+    }
+    const mobileLib = document.querySelector('.mobile-tab[data-view="library"]');
+    if (mobileLib) {
+      const r = mobileLib.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return { el: mobileLib, rect: r };
+    }
+    const desktopLib = document.querySelector(".library-head .lib-title");
+    if (desktopLib) {
+      const r = desktopLib.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return { el: desktopLib, rect: r };
+    }
+    return null;
+  }
+
+  function animateLikeToLibrary(track, sourceEl) {
+    if (prefersReducedMotion()) return;
+    const origin =
+      sourceEl && sourceEl.getBoundingClientRect && sourceEl.getBoundingClientRect().width > 0
+        ? sourceEl
+        : npSheet.classList.contains("open")
+          ? $("sheetLikeBtn")
+          : $("likeBtn");
+    const dest = findLikeDestination();
+    if (!origin || !dest) return;
+
+    const sr = origin.getBoundingClientRect();
+    const tr = dest.rect;
+    const sx = sr.left + sr.width * 0.5;
+    const sy = sr.top + sr.height * 0.5;
+    const ex = tr.left + tr.width * 0.5;
+    const ey = tr.top + tr.height * 0.5;
+    // Control point lifts upward in a graceful Spotify-like parabolic arc.
+    const cx = (sx + ex) * 0.5 + (ex >= sx ? 26 : -26);
+    const cy = Math.min(sy, ey) - Math.max(54, Math.min(130, Math.abs(ey - sy) * 0.32 + 44));
+
+    const orb = document.createElement("div");
+    orb.className = "like-fly-orb";
+    orb.setAttribute("aria-hidden", "true");
+    orb.innerHTML =
+      `<div class="like-fly-orb-inner" style="${coverStyle(track)}">${coverInner(track)}</div>` +
+      `<span class="like-fly-orb-badge">${CHECK_SVG}</span>`;
+    document.body.appendChild(orb);
+
+    const STEPS = 18;
+    const frames = [];
+    for (let i = 0; i <= STEPS; i++) {
+      const u = i / STEPS;
+      const inv = 1 - u;
+      const x = inv * inv * sx + 2 * inv * u * cx + u * u * ex;
+      const y = inv * inv * sy + 2 * inv * u * cy + u * u * ey;
+      const sc = u < 0.25
+        ? 0.72 + (u / 0.25) * 0.36
+        : 1.08 - ((u - 0.25) / 0.75) * 0.66;
+      const rot = (u - 0.3) * 14;
+      const op = u > 0.82 ? Math.max(0, 1 - (u - 0.82) / 0.18) : 1;
+      frames.push({
+        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`,
+        opacity: op,
+      });
+    }
+
+    const pulseDest = () => {
+      if (orb.parentNode) orb.remove();
+      if (dest.el) {
+        replay([dest.el], "lib-receive-pulse");
+        setTimeout(() => dest.el && dest.el.classList.remove("lib-receive-pulse"), 560);
+      }
+    };
+
+    if (typeof orb.animate === "function") {
+      const anim = orb.animate(frames, {
+        duration: 560,
+        easing: "cubic-bezier(0.22, 0.86, 0.32, 1)",
+        fill: "forwards",
+      });
+      anim.onfinish = pulseDest;
+      anim.oncancel = () => orb.remove();
+    } else {
+      pulseDest();
+    }
+  }
+
+  function toggleLike(sourceEl = null) {
     const t = currentTrack();
     if (!t) return;
     if (state.likes.has(t.id)) state.likes.delete(t.id);
     else state.likes.add(t.id);
     localStorage.setItem(LIKES_KEY, JSON.stringify([...state.likes]));
     const liked = state.likes.has(t.id);
-    $("likeBtn").classList.toggle("liked", liked);
-    $("sheetLikeBtn").classList.toggle("liked", liked);
-    if (liked) replay([$("likeBtn"), $("sheetLikeBtn")], "pop");
+    const likeBtns = [$("likeBtn"), $("sheetLikeBtn")];
+    for (const b of likeBtns) {
+      b.classList.toggle("liked", liked);
+      b.classList.remove("burst", "pop", "unlike");
+    }
+
+    // Re-render without re-staggering existing grids/rows so the UI never flickers.
+    staggerThisRender = false;
     renderQuickGrid();
     renderLibrary();
     syncNativeMedia();
+
+    if (liked) {
+      if (!prefersReducedMotion()) {
+        replay(likeBtns, "burst");
+        animateLikeToLibrary(t, sourceEl);
+      }
+      toast("Added to Liked Songs", {
+        actionLabel: "View",
+        onAction: () => {
+          closeNowPlayingSheet();
+          openLikedSongsView();
+        },
+      });
+    } else {
+      if (!prefersReducedMotion()) replay(likeBtns, "unlike");
+      toast("Removed from Liked Songs");
+    }
   }
 
   $("playBtn").addEventListener("click", togglePlay);
@@ -1858,9 +2072,9 @@
 
   $("likeBtn").addEventListener("click", (e) => {
     e.stopPropagation();
-    toggleLike();
+    toggleLike(e.currentTarget);
   });
-  $("sheetLikeBtn").addEventListener("click", toggleLike);
+  $("sheetLikeBtn").addEventListener("click", (e) => toggleLike(e.currentTarget));
 
   $("npEditBtn").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1904,6 +2118,7 @@
       if (dy > 0) {
         sheetDeltaY = dy;
         npSheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+        npSheet.style.opacity = String(Math.max(0.68, 1 - dy / 720));
       }
     },
     { passive: true }
@@ -1911,8 +2126,12 @@
   npSheet.addEventListener("touchend", () => {
     if (sheetTouchY === null) return;
     npSheet.classList.remove("dragging");
-    if (sheetDeltaY > 80) closeNowPlayingSheet();
-    else npSheet.style.transform = "";
+    if (sheetDeltaY > 80) {
+      closeNowPlayingSheet();
+    } else {
+      npSheet.style.transform = "";
+      npSheet.style.opacity = "";
+    }
     sheetTouchY = null;
     sheetDeltaY = 0;
   });
@@ -2022,6 +2241,9 @@
       btn.querySelector(".icon-play").classList.toggle("hidden", !audio.paused);
       btn.querySelector(".icon-pause").classList.toggle("hidden", audio.paused);
     }
+    const playing = Boolean(currentTrack() && !audio.paused);
+    document.body.classList.toggle("is-playing", playing);
+    npSheet.classList.toggle("is-paused", !playing);
     updatePlayingHighlights();
     syncNativeMedia();
   }
@@ -2046,6 +2268,7 @@
 
   document.querySelectorAll("#libFilterBar .lib-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
+      staggerThisRender = false;
       state.libTab = chip.dataset.libTab || "all";
       state.libDetail = null;
       renderLibrary();
