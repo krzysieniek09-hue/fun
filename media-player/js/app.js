@@ -892,7 +892,10 @@
   }
 
   function renderSearch() {
-    const q = $("searchInput").value.trim().toLowerCase();
+    const rawVal = $("searchInput").value;
+    const q = rawVal.trim().toLowerCase();
+    const clearBtn = $("searchClearBtn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", rawVal.length === 0);
     const results = !q
       ? state.tracks
       : state.tracks.filter(
@@ -901,12 +904,20 @@
             t.artist.toLowerCase().includes(q) ||
             (t.album || "").toLowerCase().includes(q)
         );
+    staggerThisRender = false;
     renderTable($("searchResults"), results);
     $("searchNone").classList.toggle("hidden", !(q && results.length === 0));
     updatePlayingHighlights();
   }
 
   $("searchInput").addEventListener("input", renderSearch);
+  if ($("searchClearBtn")) {
+    $("searchClearBtn").addEventListener("click", () => {
+      $("searchInput").value = "";
+      renderSearch();
+      $("searchInput").focus();
+    });
+  }
 
   function updatePlayingHighlights() {
     const cur = currentTrack();
@@ -1051,6 +1062,7 @@
         sheet.style.setProperty("--np-bg-mid", "#151517");
         sheet.style.setProperty("--np-bg-bot", "#0a0a0b");
         sheet.style.setProperty("--np-card", "#2b2b2e");
+        sheet.style.setProperty("--np-aura", "rgba(255, 255, 255, 0.22)");
         sheet.style.setProperty("--np-bg-top-glass", "rgba(44, 46, 52, 0.86)");
         sheet.style.setProperty("--np-bg-mid-glass", "rgba(18, 20, 26, 0.90)");
         sheet.style.setProperty("--np-card-glass", "rgba(255, 255, 255, 0.13)");
@@ -1074,6 +1086,7 @@
       sheet.style.setProperty("--np-bg-mid", `hsl(${h} ${sMid}% 13%)`);
       sheet.style.setProperty("--np-bg-bot", `hsl(${h} ${sBot}% 6%)`);
       sheet.style.setProperty("--np-card", `hsl(${h} ${sCard}% 25%)`);
+      sheet.style.setProperty("--np-aura", `hsla(${h}, ${Math.min(92, sTop + 12)}%, 52%, 0.48)`);
       sheet.style.setProperty("--np-bg-top-glass", `hsla(${h}, ${sTop}%, 28%, 0.86)`);
       sheet.style.setProperty("--np-bg-mid-glass", `hsla(${h}, ${sMid}%, 12%, 0.91)`);
       sheet.style.setProperty("--np-card-glass", `hsla(${h}, ${sCard}%, 26%, 0.68)`);

@@ -2915,6 +2915,86 @@ html[data-theme="glass"] .settings-section {
   }
 }
 
+/* ========================================================================
+   Playwave v2.4 — Subtle UI Refinements
+   Clean inline search clear button, soft active track highlight, gentle
+   Now Playing cover aura, and hairline specular polish.
+   ======================================================================== */
+
+.search-wrap input { padding-right: 44px; }
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  transition: transform 0.14s var(--ease-spring), background 0.14s ease;
+}
+.search-clear-btn svg {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: 15px;
+  height: 15px;
+  color: #ffffff;
+}
+.search-clear-btn:active { transform: translateY(-50%) scale(0.88); background: rgba(255, 255, 255, 0.22); }
+
+.tt-row.playing {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.np-sheet-art-wrap { position: relative; }
+@keyframes pw-aura-breathe {
+  0%, 100% { transform: translate3d(-50%, -50%, 0) scale(0.96); opacity: 0.48; }
+  50% { transform: translate3d(-50%, -50%, 0) scale(1.06); opacity: 0.72; }
+}
+.np-sheet-art-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(88%, 320px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--np-aura, rgba(255, 255, 255, 0.18)) 0%, transparent 70%);
+  filter: blur(36px);
+  -webkit-filter: blur(36px);
+  transform: translate3d(-50%, -50%, 0) scale(0.88);
+  opacity: 0.26;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.45s var(--ease-smooth), transform 0.45s var(--ease-smooth);
+}
+.np-sheet-art { position: relative; z-index: 1; }
+body.is-playing .np-sheet.open:not(.is-paused) .np-sheet-art-aura {
+  animation: pw-aura-breathe 4.4s ease-in-out infinite;
+}
+.np-sheet.is-paused .np-sheet-art-aura {
+  opacity: 0.18;
+  transform: translate3d(-50%, -50%, 0) scale(0.84);
+}
+
+.modal {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.np-bottom-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 760px) {
+  .playerbar {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
 /* ---------- Respect the system or in-app reduced-motion setting ---------- */
 
 @media (prefers-reduced-motion: reduce) {
