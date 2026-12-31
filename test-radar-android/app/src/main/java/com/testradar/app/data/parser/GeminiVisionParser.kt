@@ -1,0 +1,150 @@
+package com.testradar.app.data.parser
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+data class EncodedImage(
+    val mimeType: String,
+    val base64Data: String
+)
+
+class GeminiVisionParser(
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+) {
+
+    suspend fun parse(
+        images: List<EncodedImage>,
+        apiKey: String,
+        model: String,
+        referenceDate: LocalDate = LocalDate.now()
+    ): ParseResult = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            return@withContext ParseResult.Error(
+                "Add a free Gemini API key in Settings, or turn on Offline OCR."
+            )
+        }
+        if (images.isEmpty()) {
+            return@withContext ParseResult.Error("No screenshots provided.")
+        }
+
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+        val payload = buildRequestPayload(images, referenceDate).toString()
+
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("x-goog-api-key", apiKey.trim())
+            .addHeader("Content-Type", "application/json")
+            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext GeminiResponseParser.mapHttpError(response.code, body)
+                }
+                GeminiResponseParser.parseApiResponse(body, referenceDate)
+            }
+        } catch (e: Exception) {
+            ParseResult.Error(
+                "Network error: ${e.localizedMessage ?: "Check your internet connection or use Offline OCR."}"
+            )
+        }
+    }
+
+    internal fun buildRequestPayload(
+        images: List<EncodedImage>,
+        referenceDate: LocalDate
+    ): JsonObject {
+        val todayIso = referenceDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val promptText = """
+            You are extracting upcoming school tests from Polish Vulcan (UONET+ / eduVULCAN) schedule screenshots ("Sprawdziany" / "Terminarz").
+            Today's date is $todayIso.
+
+            Rules:
+            1. Extract EVERY visible test, quiz, classwork, or homework entry across all screenshots.
+            2. Convert every Polish date (e.g. "14.01.2027", "czw., 14 sty", "piątek, 5 lutego", "jutro") into strict ISO format YYYY-MM-DD.
+               When a date has no year, infer the upcoming date relative to today ($todayIso) — e.g. in December, January dates belong to next year.
+            3. Keep Polish subject names accurate with diacritics (e.g. "Matematyka", "Język polski", "Język angielski", "Fizyka", "Historia").
+            4. Classify type as one of: "Sprawdzian", "Kartkówka", "Praca klasowa", "Zadanie domowe", or "Inne".
+            5. Put the scope/description into "topic" (empty string "" if not visible).
+            6. If the same test appears on multiple overlapping screenshots, include it once with the most complete topic.
+            7. If no tests are visible, return {"tests": []}.
+        """.trimIndent()
+
+        val responseSchema = buildJsonObject {
+            put("type", "OBJECT")
+            put("properties", buildJsonObject {
+                put("tests", buildJsonObject {
+                    put("type", "ARRAY")
+                    put("items", buildJsonObject {
+                        put("type", "OBJECT")
+                        put("properties", buildJsonObject {
+                            put("subject", buildJsonObject { put("type", "STRING") })
+                            put("type", buildJsonObject {
+                                put("type", "STRING")
+                                put("enum", JsonArray(listOf(
+                                    JsonPrimitive("Sprawdzian"),
+                                    JsonPrimitive("Kartkówka"),
+                                    JsonPrimitive("Praca klasowa"),
+                                    JsonPrimitive("Zadanie domowe"),
+                                    JsonPrimitive("Inne")
+                                )))
+                            })
+                            put("date", buildJsonObject { put("type", "STRING") })
+                            put("topic", buildJsonObject { put("type", "STRING") })
+                        })
+                        put("required", JsonArray(listOf(
+                            JsonPrimitive("subject"),
+                            JsonPrimitive("type"),
+                            JsonPrimitive("date"),
+                            JsonPrimitive("topic")
+                        )))
+                    })
+                })
+            })
+            put("required", JsonArray(listOf(JsonPrimitive("tests"))))
+        }
+
+        return buildJsonObject {
+            put("contents", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", promptText) })
+                        images.forEach { img ->
+                            add(buildJsonObject {
+                                put("inline_data", buildJsonObject {
+                                    put("mime_type", img.mimeType)
+                                    put("data", img.base64Data)
+                                })
+                            })
+                        }
+                    })
+                })
+            })
+            put("generationConfig", buildJsonObject {
+                put("temperature", 0.1)
+                put("responseMimeType", "application/json")
+                put("responseSchema", responseSchema)
+            })
+        }
+    }
+}

@@ -1,0 +1,241 @@
+package com.testradar.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.testradar.app.ui.TestRadarViewModel
+import com.testradar.app.ui.components.AppTab
+import com.testradar.app.ui.components.FloatingNavToolbar
+import com.testradar.app.ui.components.ParsingOverlay
+import com.testradar.app.ui.screens.DashboardScreen
+import com.testradar.app.ui.screens.EditTestSheet
+import com.testradar.app.ui.screens.ReviewSheet
+import com.testradar.app.ui.screens.SettingsScreen
+import com.testradar.app.ui.theme.TestRadarTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: TestRadarViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        handleSharedScreenshots(intent)
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val snackbarHostState = remember { SnackbarHostState() }
+
+            val photoPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
+            ) { uris ->
+                if (uris.isNotEmpty()) {
+                    viewModel.parseScreenshots(uris)
+                }
+            }
+
+            val notificationPermLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { /* Permission result handled gracefully by ReminderReceiver */ }
+
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
+            LaunchedEffect(state.snackbarMessage) {
+                val msg = state.snackbarMessage ?: return@LaunchedEffect
+                snackbarHostState.showSnackbar(msg)
+                viewModel.clearSnackbar()
+            }
+
+            val launchPicker = {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+
+            TestRadarTheme(
+                themeMode = state.settings.themeMode,
+                colorSeed = state.settings.colorSeed
+            ) {
+                val hasOverlay = state.isParsing || state.reviewDrafts != null || state.editingTest != null || state.showAddModal
+                val blurModifier = if (hasOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Modifier.blur(8.dp)
+                } else {
+                    Modifier
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Scaffold(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(blurModifier),
+                        containerColor = MaterialTheme.colorScheme.background,
+                        snackbarHost = {
+                            SnackbarHost(
+                                hostState = snackbarHostState,
+                                modifier = Modifier.padding(bottom = 96.dp)
+                            ) { data ->
+                                Snackbar(
+                                    snackbarData = data,
+                                    shape = RoundedCornerShape(18.dp),
+                                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                                    contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                                )
+                            }
+                        }
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            Crossfade(
+                                targetState = state.selectedTab,
+                                label = "tabCrossfade"
+                            ) { tab ->
+                                when (tab) {
+                                    AppTab.SCHEDULE -> DashboardScreen(
+                                        state = state,
+                                        onSetViewMode = viewModel::setViewMode,
+                                        onSelectSubject = viewModel::selectSubjectFilter,
+                                        onToggleHideStudied = viewModel::toggleHideStudied,
+                                        onToggleStudied = viewModel::toggleStudied,
+                                        onEditTest = viewModel::openEditModal,
+                                        onExportSingle = { item -> viewModel.exportSingleIcs(context, item) },
+                                        onExportAll = { viewModel.exportAllUpcomingIcs(context) },
+                                        onDeleteTest = viewModel::deleteTest,
+                                        onScanScreenshots = launchPicker,
+                                        onLoadSampleTests = viewModel::seedSampleVulcanTests
+                                    )
+                                    AppTab.SETTINGS -> SettingsScreen(
+                                        settings = state.settings,
+                                        onSetThemeMode = viewModel::setThemeMode,
+                                        onSetColorSeed = viewModel::setColorSeed,
+                                        onSetApiKey = viewModel::setGeminiApiKey,
+                                        onSetModel = viewModel::setGeminiModel,
+                                        onSetOfflineOcr = viewModel::setUseOfflineOcr,
+                                        onSetRemindersEnabled = { enabled ->
+                                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                                != PackageManager.PERMISSION_GRANTED
+                                            ) {
+                                                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                            viewModel.setRemindersEnabled(enabled)
+                                        },
+                                        onToggleReminderOffset = viewModel::toggleReminderOffset,
+                                        onSetReminderTime = viewModel::setReminderTime,
+                                        onExportAllIcs = { viewModel.exportAllUpcomingIcs(context) }
+                                    )
+                                }
+                            }
+
+                            FloatingNavToolbar(
+                                selectedTab = state.selectedTab,
+                                onSelectTab = viewModel::selectTab,
+                                onScanScreenshots = launchPicker,
+                                onAddManual = viewModel::openAddModal,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
+                    }
+
+                    state.reviewDrafts?.let { drafts ->
+                        ReviewSheet(
+                            drafts = drafts,
+                            engineUsed = state.lastParserEngine,
+                            onUpdateDraft = viewModel::updateReviewDraft,
+                            onRemoveDraft = viewModel::removeReviewDraft,
+                            onAddBlank = viewModel::addEmptyReviewDraft,
+                            onSaveAll = viewModel::saveReviewedDrafts,
+                            onDismiss = viewModel::dismissReviewSheet
+                        )
+                    }
+
+                    if (state.showAddModal || state.editingTest != null) {
+                        EditTestSheet(
+                            initialTest = state.editingTest,
+                            onSave = viewModel::saveTestItem,
+                            onDismiss = viewModel::dismissEditModal
+                        )
+                    }
+
+                    ParsingOverlay(
+                        visible = state.isParsing,
+                        statusText = state.parsingStatus
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleSharedScreenshots(intent)
+    }
+
+    private fun handleSharedScreenshots(intent: Intent?) {
+        if (intent == null) return
+        val uris: List<Uri> = when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                listOfNotNull(uri)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                }
+            }
+            else -> emptyList()
+        }
+        if (uris.isNotEmpty()) {
+            viewModel.parseScreenshots(uris)
+        }
+    }
+}

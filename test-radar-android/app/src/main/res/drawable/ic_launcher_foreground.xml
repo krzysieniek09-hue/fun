@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer radar ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#A8C7FA"
+        android:strokeAlpha="0.55" />
+    <!-- Middle radar ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,34 A20,20 0 1,1 53.99,34 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#A8C7FA"
+        android:strokeAlpha="0.85" />
+    <!-- Sweep beam -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:fillAlpha="0.35"
+        android:pathData="M54,54 L54,24 A30,30 0 0,1 80,39 Z" />
+    <!-- Sweep hand -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L76,36"
+        android:strokeWidth="4"
+        android:strokeColor="#D3E3FD"
+        android:strokeLineCap="round" />
+    <!-- Center dot -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M54,48 A6,6 0 1,1 53.99,48 Z" />
+    <!-- Upcoming test blip -->
+    <path
+        android:fillColor="#FFB4AB"
+        android:pathData="M71,41 A4.5,4.5 0 1,1 70.99,41 Z" />
+</vector>

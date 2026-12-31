@@ -1,0 +1,37 @@
+package com.testradar.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.testradar.app.data.model.TestItem
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TestDao {
+
+    @Query("SELECT * FROM tests ORDER BY dateIso ASC, subject ASC")
+    fun observeAll(): Flow<List<TestItem>>
+
+    @Query("SELECT * FROM tests ORDER BY dateIso ASC, subject ASC")
+    suspend fun getAll(): List<TestItem>
+
+    @Query("SELECT * FROM tests WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): TestItem?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: TestItem): Long
+
+    @Update
+    suspend fun update(item: TestItem)
+
+    @Query("UPDATE tests SET isStudied = :studied WHERE id = :id")
+    suspend fun setStudied(id: Long, studied: Boolean)
+
+    @Query("DELETE FROM tests WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM tests")
+    suspend fun deleteAll()
+}
