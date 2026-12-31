@@ -87,8 +87,9 @@ fun FloatingNavToolbar(
                 }
             }
         ) {
+            val s = com.testradar.app.ui.theme.appStrings()
             ToolbarTabItem(
-                label = "Radar",
+                label = s.navRadar,
                 selected = selectedTab == AppTab.SCHEDULE,
                 selectedIcon = Icons.AutoMirrored.Rounded.EventNote,
                 unselectedIcon = Icons.AutoMirrored.Outlined.EventNote,
@@ -99,7 +100,7 @@ fun FloatingNavToolbar(
             )
             Spacer(Modifier.width(4.dp))
             ToolbarTabItem(
-                label = "Settings",
+                label = s.navSettings,
                 selected = selectedTab == AppTab.SETTINGS,
                 selectedIcon = Icons.Rounded.Settings,
                 unselectedIcon = Icons.Outlined.Settings,

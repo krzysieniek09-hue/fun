@@ -21,6 +21,11 @@ data class EncodedImage(
     val base64Data: String
 )
 
+sealed interface ApiKeyCheckResult {
+    data class Success(val message: String, val resolvedModel: String) : ApiKeyCheckResult
+    data class Error(val message: String) : ApiKeyCheckResult
+}
+
 class GeminiVisionParser(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -28,6 +33,69 @@ class GeminiVisionParser(
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 ) {
+
+    suspend fun testApiKey(
+        apiKey: String,
+        model: String
+    ): ApiKeyCheckResult = withContext(Dispatchers.IO) {
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isBlank()) {
+            return@withContext ApiKeyCheckResult.Error("Enter an API key first.")
+        }
+
+        val startMs = System.currentTimeMillis()
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model"
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("x-goog-api-key", trimmedKey)
+            .get()
+            .build()
+
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+                if (response.isSuccessful) {
+                    return@withContext ApiKeyCheckResult.Success(
+                        message = "Connected to $model (${elapsed} ms)",
+                        resolvedModel = model
+                    )
+                }
+                if (response.code == 404) {
+                    // Check available models on this key so user sees a working model immediately
+                    val suggested = findWorkingModelOnKey(trimmedKey)
+                    return@withContext if (suggested != null) {
+                        ApiKeyCheckResult.Success(
+                            message = "Key valid! Switched to available model: $suggested (${elapsed} ms)",
+                            resolvedModel = suggested
+                        )
+                    } else {
+                        ApiKeyCheckResult.Error(GeminiResponseParser.mapHttpError(404, body).message)
+                    }
+                }
+                ApiKeyCheckResult.Error(GeminiResponseParser.mapHttpError(response.code, body).message)
+            }
+        } catch (e: Exception) {
+            ApiKeyCheckResult.Error(
+                "Network error: ${e.localizedMessage ?: "Check your internet connection."}"
+            )
+        }
+    }
+
+    private fun findWorkingModelOnKey(apiKey: String): String? {
+        val req = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=50")
+            .addHeader("x-goog-api-key", apiKey)
+            .get()
+            .build()
+        return runCatching {
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val body = resp.body?.string().orEmpty()
+                GeminiResponseParser.pickBestAvailableModel(body)
+            }
+        }.getOrNull()
+    }
 
     suspend fun parse(
         images: List<EncodedImage>,

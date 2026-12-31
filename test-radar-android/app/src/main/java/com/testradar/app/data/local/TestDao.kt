@@ -29,6 +29,9 @@ interface TestDao {
     @Query("UPDATE tests SET isStudied = :studied WHERE id = :id")
     suspend fun setStudied(id: Long, studied: Boolean)
 
+    @Query("UPDATE tests SET checklistJson = :checklistJson WHERE id = :id")
+    suspend fun updateChecklist(id: Long, checklistJson: String)
+
     @Query("DELETE FROM tests WHERE id = :id")
     suspend fun deleteById(id: Long)
 

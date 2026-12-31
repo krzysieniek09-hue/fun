@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.testradar.app.data.model.AppLanguage
 import com.testradar.app.data.model.AppSettings
 import com.testradar.app.data.model.ColorSeed
 import com.testradar.app.data.model.ThemeMode
@@ -20,6 +21,7 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_SEED = stringPreferencesKey("color_seed")
+        val LANGUAGE = stringPreferencesKey("app_language")
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val USE_OFFLINE_OCR = booleanPreferencesKey("use_offline_ocr")
@@ -36,6 +38,9 @@ class SettingsRepository(private val context: Context) {
         val colorSeed = prefs[Keys.COLOR_SEED]
             ?.let { runCatching { ColorSeed.valueOf(it) }.getOrNull() }
             ?: ColorSeed.DYNAMIC
+        val language = prefs[Keys.LANGUAGE]
+            ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+            ?: AppLanguage.EN
         val offsets = prefs[Keys.REMINDER_OFFSETS]
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }
@@ -54,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         AppSettings(
             themeMode = themeMode,
             colorSeed = colorSeed,
+            language = language,
             geminiApiKey = prefs[Keys.GEMINI_API_KEY].orEmpty(),
             geminiModel = activeModel,
             useOfflineOcr = prefs[Keys.USE_OFFLINE_OCR] ?: false,
@@ -72,6 +78,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setColorSeed(seed: ColorSeed) {
         context.settingsDataStore.edit { it[Keys.COLOR_SEED] = seed.name }
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.settingsDataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
 
     suspend fun setGeminiApiKey(key: String) {

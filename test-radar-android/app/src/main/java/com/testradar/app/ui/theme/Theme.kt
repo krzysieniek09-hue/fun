@@ -11,11 +11,13 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.testradar.app.data.model.AppLanguage
 import com.testradar.app.data.model.ColorSeed
 import com.testradar.app.data.model.ThemeMode
 
@@ -32,6 +34,7 @@ val ExpressiveShapes = Shapes(
 fun TestRadarTheme(
     themeMode: ThemeMode,
     colorSeed: ColorSeed,
+    language: AppLanguage = AppLanguage.EN,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -57,11 +60,13 @@ fun TestRadarTheme(
         }
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = ExpressiveShapes,
-        typography = ExpressiveTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = ExpressiveShapes,
+            typography = ExpressiveTypography,
+            content = content
+        )
+    }
 }

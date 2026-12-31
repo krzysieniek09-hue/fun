@@ -71,7 +71,7 @@ fun ParsingOverlay(
                     )
                     Spacer(Modifier.height(18.dp))
                     Text(
-                        text = "Scanning Vulcan Schedule",
+                        text = com.testradar.app.ui.theme.appStrings().scanningTitle,
                         style = MaterialTheme.typography.titleLarge,
                         color = cs.onSurface,
                         textAlign = TextAlign.Center

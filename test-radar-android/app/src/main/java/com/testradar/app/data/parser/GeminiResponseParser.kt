@@ -121,6 +121,31 @@ object GeminiResponseParser {
         return ParseResult.Error(friendly)
     }
 
+    fun pickBestAvailableModel(modelsListJson: String): String? {
+        val root = runCatching { lenientJson.parseToJsonElement(modelsListJson).jsonObject }.getOrNull()
+            ?: return null
+        val models = root["models"]?.jsonArray ?: return null
+        val supported = models.mapNotNull { elem ->
+            val obj = runCatching { elem.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val name = obj["name"]?.jsonPrimitive?.contentOrNull?.removePrefix("models/") ?: return@mapNotNull null
+            val methods = obj["supportedGenerationMethods"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                .orEmpty()
+            if ("generateContent" in methods) name else null
+        }
+        val preferredOrder = listOf(
+            "gemini-helium",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+        )
+        return preferredOrder.firstOrNull { it in supported }
+            ?: supported.firstOrNull { it.contains("flash", ignoreCase = true) || it.contains("helium", ignoreCase = true) }
+            ?: supported.firstOrNull()
+    }
+
     private fun stripMarkdownFences(raw: String): String {
         val trimmed = raw.trim()
         if (!trimmed.startsWith("```")) return trimmed

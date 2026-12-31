@@ -102,7 +102,8 @@ class MainActivity : ComponentActivity() {
 
             TestRadarTheme(
                 themeMode = state.settings.themeMode,
-                colorSeed = state.settings.colorSeed
+                colorSeed = state.settings.colorSeed,
+                language = state.settings.language
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
@@ -140,6 +141,7 @@ class MainActivity : ComponentActivity() {
                                         onSelectSubject = viewModel::selectSubjectFilter,
                                         onToggleHideStudied = viewModel::toggleHideStudied,
                                         onToggleStudied = viewModel::toggleStudied,
+                                        onUpdateChecklist = viewModel::updateChecklist,
                                         onEditTest = viewModel::openEditModal,
                                         onExportSingle = { item -> viewModel.exportSingleIcs(context, item) },
                                         onExportAll = { viewModel.exportAllUpcomingIcs(context) },
@@ -151,9 +153,12 @@ class MainActivity : ComponentActivity() {
                                     AppTab.SETTINGS -> SettingsScreen(
                                         settings = state.settings,
                                         totalTestsCount = state.tests.size,
+                                        apiKeyTestState = state.apiKeyTestState,
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetColorSeed = viewModel::setColorSeed,
+                                        onSetLanguage = viewModel::setLanguage,
                                         onSetApiKey = viewModel::setGeminiApiKey,
+                                        onTestApiKey = viewModel::testGeminiApiKey,
                                         onSetModel = viewModel::setGeminiModel,
                                         onSetOfflineOcr = viewModel::setUseOfflineOcr,
                                         onSetRemindersEnabled = { enabled ->

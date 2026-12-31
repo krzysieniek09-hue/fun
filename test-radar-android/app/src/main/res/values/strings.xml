@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TestRadar</string>
+    <string name="widget_description">Shows your next 3 upcoming school tests with countdown badges</string>
 </resources>

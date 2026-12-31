@@ -14,9 +14,15 @@ enum class ColorSeed(val label: String) {
     LAVENDER("Lavender")
 }
 
+enum class AppLanguage(val code: String, val label: String) {
+    EN("en", "English"),
+    PL("pl", "Polski")
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val colorSeed: ColorSeed = ColorSeed.DYNAMIC,
+    val language: AppLanguage = AppLanguage.EN,
     val geminiApiKey: String = "",
     val geminiModel: String = DEFAULT_GEMINI_MODEL,
     val useOfflineOcr: Boolean = false,

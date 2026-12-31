@@ -38,6 +38,13 @@ enum class ScheduleViewMode {
     MONTHLY
 }
 
+sealed interface ApiKeyTestState {
+    data object Idle : ApiKeyTestState
+    data object Testing : ApiKeyTestState
+    data class Success(val message: String) : ApiKeyTestState
+    data class Error(val message: String) : ApiKeyTestState
+}
+
 data class TestRadarUiState(
     val tests: List<TestItem> = emptyList(),
     val settings: AppSettings = AppSettings(),
@@ -54,7 +61,8 @@ data class TestRadarUiState(
     val prefillDateIso: String? = null,
     val showAddModal: Boolean = false,
     val snackbarMessage: String? = null,
-    val canUndoDelete: Boolean = false
+    val canUndoDelete: Boolean = false,
+    val apiKeyTestState: ApiKeyTestState = ApiKeyTestState.Idle
 )
 
 private data class LocalUiState(
@@ -71,7 +79,8 @@ private data class LocalUiState(
     val prefillDateIso: String? = null,
     val showAddModal: Boolean = false,
     val snackbarMessage: String? = null,
-    val canUndoDelete: Boolean = false
+    val canUndoDelete: Boolean = false,
+    val apiKeyTestState: ApiKeyTestState = ApiKeyTestState.Idle
 )
 
 class TestRadarViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,7 +88,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     private val db = TestRadarDatabase.getInstance(application)
     private val testRepo = TestRepository(db.testDao())
     private val settingsRepo = SettingsRepository(application)
-    private val coordinator = ScreenshotParserCoordinator(application)
+    private val geminiParser = com.testradar.app.data.parser.GeminiVisionParser()
+    private val coordinator = ScreenshotParserCoordinator(application, geminiParser)
 
     private val localState = MutableStateFlow(LocalUiState())
     private var lastDeletedTest: TestItem? = null
@@ -105,7 +115,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             prefillDateIso = local.prefillDateIso,
             showAddModal = local.showAddModal,
             snackbarMessage = local.snackbarMessage,
-            canUndoDelete = local.canUndoDelete
+            canUndoDelete = local.canUndoDelete,
+            apiKeyTestState = local.apiKeyTestState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -120,6 +131,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             }.collect { (tests, settings) ->
                 runCatching {
                     ReminderScheduler.syncAll(getApplication(), tests, settings)
+                }
+                runCatching {
+                    com.testradar.app.widget.TestRadarWidgetProvider.refreshAll(getApplication())
                 }
             }
         }
@@ -296,6 +310,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             if (existingId != null && existingId > 0L) {
+                val existingChecklist = uiState.value.tests.firstOrNull { it.id == existingId }?.checklistJson ?: "[]"
                 testRepo.updateTest(
                     TestItem(
                         id = existingId,
@@ -303,7 +318,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                         type = type,
                         dateIso = isoDate,
                         topic = topic.trim(),
-                        isStudied = isStudied
+                        isStudied = isStudied,
+                        checklistJson = existingChecklist
                     )
                 )
             } else {
@@ -333,6 +349,12 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     fun toggleStudied(item: TestItem) {
         viewModelScope.launch {
             testRepo.setStudied(item.id, !item.isStudied)
+        }
+    }
+
+    fun updateChecklist(item: TestItem, checklist: List<com.testradar.app.data.model.StudyCheckItem>) {
+        viewModelScope.launch {
+            testRepo.updateChecklist(item.id, checklist)
         }
     }
 
@@ -466,8 +488,36 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     // Settings updates
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepo.setThemeMode(mode) }
     fun setColorSeed(seed: ColorSeed) = viewModelScope.launch { settingsRepo.setColorSeed(seed) }
-    fun setGeminiApiKey(key: String) = viewModelScope.launch { settingsRepo.setGeminiApiKey(key) }
-    fun setGeminiModel(model: String) = viewModelScope.launch { settingsRepo.setGeminiModel(model) }
+    fun setLanguage(language: com.testradar.app.data.model.AppLanguage) = viewModelScope.launch {
+        settingsRepo.setLanguage(language)
+    }
+    fun setGeminiApiKey(key: String) = viewModelScope.launch {
+        localState.update { it.copy(apiKeyTestState = ApiKeyTestState.Idle) }
+        settingsRepo.setGeminiApiKey(key)
+    }
+
+    fun setGeminiModel(model: String) = viewModelScope.launch {
+        localState.update { it.copy(apiKeyTestState = ApiKeyTestState.Idle) }
+        settingsRepo.setGeminiModel(model)
+    }
+
+    fun testGeminiApiKey() = viewModelScope.launch {
+        val current = settingsRepo.current()
+        localState.update { it.copy(apiKeyTestState = ApiKeyTestState.Testing) }
+        when (val result = geminiParser.testApiKey(current.geminiApiKey, current.geminiModel)) {
+            is com.testradar.app.data.parser.ApiKeyCheckResult.Success -> {
+                if (result.resolvedModel != current.geminiModel &&
+                    result.resolvedModel in AppSettings.AVAILABLE_MODELS
+                ) {
+                    settingsRepo.setGeminiModel(result.resolvedModel)
+                }
+                localState.update { it.copy(apiKeyTestState = ApiKeyTestState.Success(result.message)) }
+            }
+            is com.testradar.app.data.parser.ApiKeyCheckResult.Error -> {
+                localState.update { it.copy(apiKeyTestState = ApiKeyTestState.Error(result.message)) }
+            }
+        }
+    }
     fun setUseOfflineOcr(enabled: Boolean) = viewModelScope.launch { settingsRepo.setUseOfflineOcr(enabled) }
     fun setRemindersEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepo.setRemindersEnabled(enabled) }
 

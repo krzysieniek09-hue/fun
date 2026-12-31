@@ -71,6 +71,7 @@ fun ReviewSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -91,12 +92,12 @@ fun ReviewSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Review Extracted Tests",
+                        text = s.reviewTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         color = cs.onSurface
                     )
                     val subtitle = buildString {
-                        append("${drafts.size} item${if (drafts.size == 1) "" else "s"} ready")
+                        append(s.itemsReady(drafts.size))
                         engineUsed?.let { append(" • ${it.displayLabel}") }
                     }
                     Text(
@@ -142,7 +143,7 @@ fun ReviewSheet(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add")
+                    Text(s.add)
                 }
 
                 Button(
@@ -154,7 +155,7 @@ fun ReviewSheet(
                 ) {
                     Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Save ${drafts.size} Test${if (drafts.size == 1) "" else "s"}")
+                    Text(s.saveTestsCta(drafts.size))
                 }
             }
         }
@@ -317,6 +318,7 @@ fun EditTestSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val defaultDate = remember(prefillDateIso) {
         prefillDateIso ?: LocalDate.now().plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE)
     }
@@ -351,7 +353,7 @@ fun EditTestSheet(
                     modifier = Modifier.size(26.dp)
                 )
                 Text(
-                    text = if (initialTest == null) "Add Test Manually" else "Edit Test",
+                    text = if (initialTest == null) s.addTestManually else s.editTest,
                     style = MaterialTheme.typography.headlineSmall,
                     color = cs.onSurface
                 )
@@ -360,7 +362,7 @@ fun EditTestSheet(
             OutlinedTextField(
                 value = subject,
                 onValueChange = { subject = it },
-                label = { Text("Subject (e.g., Matematyka)") },
+                label = { Text(s.subjectHint) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -369,7 +371,7 @@ fun EditTestSheet(
             OutlinedTextField(
                 value = dateRaw,
                 onValueChange = { dateRaw = it },
-                label = { Text("Date (YYYY-MM-DD or tap calendar)") },
+                label = { Text(s.dateHint) },
                 singleLine = true,
                 trailingIcon = {
                     IconButton(onClick = { showDatePicker = true }) {
@@ -408,7 +410,7 @@ fun EditTestSheet(
             OutlinedTextField(
                 value = topic,
                 onValueChange = { topic = it },
-                label = { Text("Topic / Scope (optional)") },
+                label = { Text(s.topicLabel) },
                 maxLines = 4,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -432,7 +434,7 @@ fun EditTestSheet(
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text(if (initialTest == null) "Add to Radar" else "Save Changes")
+                Text(if (initialTest == null) s.addToRadar else s.saveChanges)
             }
         }
     }
@@ -456,6 +458,7 @@ private fun NativeDatePickerDialog(
     onPicked: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val s = com.testradar.app.ui.theme.appStrings()
     val initialMillis = remember(initialDateIso) {
         val parsed = PolishDateParser.parseToIso(initialDateIso)
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -478,12 +481,12 @@ private fun NativeDatePickerDialog(
                     }
                 }
             ) {
-                Text("Select")
+                Text(s.select)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(s.cancel)
             }
         }
     ) {

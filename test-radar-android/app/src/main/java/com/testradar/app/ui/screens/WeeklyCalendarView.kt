@@ -58,6 +58,7 @@ fun WeeklyCalendarView(
     tests: List<TestItem>,
     today: LocalDate = LocalDate.now(),
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit = { _, _ -> },
     onEdit: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onDelete: (TestItem) -> Unit,
@@ -76,6 +77,7 @@ fun WeeklyCalendarView(
     val testsByDate = remember(tests) { tests.groupBy { it.dateIso } }
     val selectedDayTests = testsByDate[selectedDate.toString()].orEmpty()
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -105,7 +107,7 @@ fun WeeklyCalendarView(
                         )
                         val weekTotal = days.sumOf { testsByDate[it.toString()]?.size ?: 0 }
                         Text(
-                            text = if (weekTotal == 0) "Clear week" else "$weekTotal test${if (weekTotal == 1) "" else "s"} this week",
+                            text = if (weekTotal == 0) s.clearWeek else s.testsThisWeek(weekTotal),
                             style = MaterialTheme.typography.labelMedium,
                             color = cs.onSurfaceVariant
                         )
@@ -218,13 +220,13 @@ fun WeeklyCalendarView(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "No tests on ${selectedDate.format(weekRangeFormatter)}",
+                        text = s.noTestsOnDay(selectedDate.format(weekRangeFormatter)),
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onSurface
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Pick another day above or switch to Timeline view.",
+                        text = s.pickAnotherDayHint,
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant
                     )
@@ -238,6 +240,7 @@ fun WeeklyCalendarView(
                         shape = stackedItemShape(index, selectedDayTests.size),
                         today = today,
                         onToggleStudied = onToggleStudied,
+                        onUpdateChecklist = onUpdateChecklist,
                         onEdit = onEdit,
                         onExportSingle = onExportSingle,
                         onDelete = onDelete

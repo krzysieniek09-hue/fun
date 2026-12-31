@@ -19,22 +19,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +58,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.testradar.app.data.model.StudyCheckItem
+import com.testradar.app.data.model.StudyChecklistCodec
 import com.testradar.app.data.model.TestItem
+import com.testradar.app.ui.theme.appStrings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -62,14 +75,19 @@ fun TestCardItem(
     shape: Shape,
     today: LocalDate = LocalDate.now(),
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<StudyCheckItem>) -> Unit = { _, _ -> },
     onEdit: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onDelete: (TestItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
+    var newSubtopic by rememberSaveable(item.id) { mutableStateOf("") }
+    val checklist = remember(item.checklistJson) { item.checklist() }
+    val doneChecklistCount = remember(checklist) { checklist.count { it.done } }
     val daysUntil = item.daysUntil(today)
     val cs = MaterialTheme.colorScheme
+    val s = appStrings()
     val haptics = LocalHapticFeedback.current
 
     val cardBg by animateColorAsState(
@@ -191,6 +209,26 @@ fun TestCardItem(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    if (checklist.isNotEmpty() && !expanded) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Checklist,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "$doneChecklistCount/${checklist.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.primary
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.width(10.dp))
@@ -224,6 +262,157 @@ fun TestCardItem(
             ) {
                 Column {
                     Spacer(Modifier.height(14.dp))
+
+                    // Study Checklist & Sub-topics container
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = cs.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Checklist,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = if (checklist.isEmpty()) s.studyChecklist
+                                        else "${s.studyChecklist} ($doneChecklistCount/${checklist.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = cs.onSurface
+                                    )
+                                }
+
+                                if (checklist.isEmpty() && item.topic.isNotBlank()) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val suggested = StudyChecklistCodec.suggestFromTopic(item.topic)
+                                                if (suggested.isNotEmpty()) {
+                                                    onUpdateChecklist(item, suggested)
+                                                }
+                                            },
+                                        shape = CircleShape,
+                                        color = cs.secondaryContainer,
+                                        contentColor = cs.onSecondaryContainer
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoFixHigh,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(s.splitFromTopic, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+
+                            checklist.forEach { check ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            val updated = checklist.map {
+                                                if (it.id == check.id) it.copy(done = !it.done) else it
+                                            }
+                                            onUpdateChecklist(item, updated)
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (check.done) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                        contentDescription = null,
+                                        tint = if (check.done) cs.primary else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = check.text,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (check.done) cs.onSurfaceVariant else cs.onSurface,
+                                        textDecoration = if (check.done) TextDecoration.LineThrough else TextDecoration.None,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            val updated = checklist.filterNot { it.id == check.id }
+                                            onUpdateChecklist(item, updated)
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Remove subtopic",
+                                            tint = cs.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = newSubtopic,
+                                    onValueChange = { newSubtopic = it },
+                                    placeholder = {
+                                        Text(
+                                            s.addSubtopicPlaceholder,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    singleLine = true,
+                                    shape = CircleShape,
+                                    textStyle = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        val clean = newSubtopic.trim()
+                                        if (clean.isNotEmpty()) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateChecklist(item, checklist + StudyCheckItem(text = clean))
+                                            newSubtopic = ""
+                                        }
+                                    },
+                                    enabled = newSubtopic.isNotBlank()
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = s.add)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,7 +429,7 @@ fun TestCardItem(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Calendar .ics")
+                            Text(s.calendarIcs)
                         }
 
                         FilledTonalIconButton(
@@ -252,7 +441,7 @@ fun TestCardItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Edit test"
+                                contentDescription = s.editTest
                             )
                         }
 

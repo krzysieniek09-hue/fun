@@ -20,7 +20,7 @@ class TestRadarConverters {
 
 @Database(
     entities = [TestItem::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(TestRadarConverters::class)
@@ -28,6 +28,12 @@ abstract class TestRadarDatabase : RoomDatabase() {
     abstract fun testDao(): TestDao
 
     companion object {
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tests ADD COLUMN checklistJson TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         @Volatile
         private var instance: TestRadarDatabase? = null
 
@@ -37,7 +43,10 @@ abstract class TestRadarDatabase : RoomDatabase() {
                     context.applicationContext,
                     TestRadarDatabase::class.java,
                     "testradar.db"
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
         }
     }

@@ -100,6 +100,7 @@ fun DashboardScreen(
     onSelectSubject: (String?) -> Unit,
     onToggleHideStudied: () -> Unit,
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit = { _, _ -> },
     onEditTest: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onExportAll: () -> Unit,
@@ -111,6 +112,7 @@ fun DashboardScreen(
 ) {
     val today = remember { LocalDate.now() }
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val haptics = LocalHapticFeedback.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -214,7 +216,7 @@ fun DashboardScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = "Export all upcoming to .ics"
+                                contentDescription = s.exportAllIcsCta
                             )
                         }
                     }
@@ -228,12 +230,12 @@ fun DashboardScreen(
                     OutlinedTextField(
                         value = state.searchQuery,
                         onValueChange = onSetSearchQuery,
-                        placeholder = { Text("Search subject, topic, or type...") },
+                        placeholder = { Text(s.searchPlaceholder) },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = if (state.searchQuery.isNotEmpty()) {
                             {
                                 IconButton(onClick = { onSetSearchQuery("") }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                    Icon(Icons.Rounded.Close, contentDescription = s.clear)
                                 }
                             }
                         } else {
@@ -278,7 +280,7 @@ fun DashboardScreen(
             }
         }
 
-        // 3-Way Connected Material 3 Expressive Toggle Group (Timeline | Weekly | Month)
+        // 3-Way Connected Material 3 Expressive Toggle Group (List | Week | Month)
         item(key = "view_toggle") {
             ExpressiveViewModeToggle(
                 viewMode = state.viewMode,
@@ -300,7 +302,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     MorphingFilterChip(
-                        label = "All",
+                        label = s.filterAll,
                         selected = state.selectedSubject == null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -308,7 +310,7 @@ fun DashboardScreen(
                         }
                     )
                     MorphingFilterChip(
-                        label = if (state.hideStudied) "Hiding studied" else "Hide studied",
+                        label = if (state.hideStudied) s.hidingStudied else s.hideStudied,
                         selected = state.hideStudied,
                         leadingIcon = Icons.Rounded.DoneAll,
                         onClick = {
@@ -351,6 +353,7 @@ fun DashboardScreen(
                                 tests = filteredTests,
                                 today = today,
                                 onToggleStudied = onToggleStudied,
+                                onUpdateChecklist = onUpdateChecklist,
                                 onEdit = onEditTest,
                                 onExportSingle = onExportSingle,
                                 onDelete = onDeleteTest,
@@ -362,6 +365,7 @@ fun DashboardScreen(
                                 tests = filteredTests,
                                 today = today,
                                 onToggleStudied = onToggleStudied,
+                                onUpdateChecklist = onUpdateChecklist,
                                 onEdit = onEditTest,
                                 onExportSingle = onExportSingle,
                                 onDelete = onDeleteTest
@@ -372,6 +376,7 @@ fun DashboardScreen(
                                 tests = filteredTests,
                                 today = today,
                                 onToggleStudied = onToggleStudied,
+                                onUpdateChecklist = onUpdateChecklist,
                                 onEdit = onEditTest,
                                 onExportSingle = onExportSingle,
                                 onDelete = onDeleteTest
@@ -392,6 +397,7 @@ private fun NextUpHeroCard(
     onMarkStudied: () -> Unit,
     onClick: () -> Unit
 ) {
+    val s = com.testradar.app.ui.theme.appStrings()
     val daysUntil = item.daysUntil(today)
     val (containerBg, containerFg) = urgencyContainerColors(daysUntil, isStudied = false)
     val subjectIcon = CategoryIcons.iconForSubject(item.subject)
@@ -433,7 +439,7 @@ private fun NextUpHeroCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "NEXT UP • ${item.type.labelPl.uppercase()}",
+                        text = "${s.nextUpPrefix} • ${item.type.labelPl.uppercase()}",
                         style = MaterialTheme.typography.labelSmall,
                         color = containerFg.copy(alpha = 0.82f),
                         maxLines = 1,
@@ -489,7 +495,7 @@ private fun NextUpHeroCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Mark studied",
+                            text = s.markStudied,
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -507,6 +513,7 @@ private fun QuickStatsBentoRow(
     totalCount: Int
 ) {
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val progress = if (totalCount > 0) studiedCount.toFloat() / totalCount.toFloat() else 0f
 
     Row(
@@ -520,7 +527,7 @@ private fun QuickStatsBentoRow(
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text(
-                    text = "THIS WEEK",
+                    text = s.thisWeekLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant
                 )
@@ -534,7 +541,7 @@ private fun QuickStatsBentoRow(
                     color = cs.onSurface
                 )
                 Text(
-                    text = if (thisWeekCount == 1) "upcoming test" else "upcoming tests",
+                    text = if (thisWeekCount == 1) s.upcomingTestSingular else s.upcomingTestPlural,
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
@@ -553,7 +560,7 @@ private fun QuickStatsBentoRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "READY",
+                        text = s.readyLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant
                     )
@@ -572,7 +579,7 @@ private fun QuickStatsBentoRow(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (studiedCount == totalCount) "All prepared!" else "${totalCount - studiedCount} left to study",
+                    text = if (studiedCount == totalCount) s.allPrepared else s.leftToStudy(totalCount - studiedCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
@@ -587,6 +594,7 @@ private fun ExpressiveViewModeToggle(
     viewMode: ScheduleViewMode,
     onSelect: (ScheduleViewMode) -> Unit
 ) {
+    val s = com.testradar.app.ui.theme.appStrings()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
@@ -604,7 +612,7 @@ private fun ExpressiveViewModeToggle(
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(5.dp))
-            Text("List", maxLines = 1)
+            Text(s.viewList, maxLines = 1)
         }
 
         ToggleButton(
@@ -620,7 +628,7 @@ private fun ExpressiveViewModeToggle(
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(5.dp))
-            Text("Week", maxLines = 1)
+            Text(s.viewWeek, maxLines = 1)
         }
 
         ToggleButton(
@@ -636,7 +644,7 @@ private fun ExpressiveViewModeToggle(
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(5.dp))
-            Text("Month", maxLines = 1)
+            Text(s.viewMonth, maxLines = 1)
         }
     }
 }
@@ -646,11 +654,13 @@ private fun GroupedTimelineList(
     tests: List<TestItem>,
     today: LocalDate,
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit,
     onEdit: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onDelete: (TestItem) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     if (tests.isEmpty()) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -658,7 +668,7 @@ private fun GroupedTimelineList(
             color = cs.surfaceContainerLow
         ) {
             Text(
-                text = "No tests match the active filter.",
+                text = s.noTestsMatchFilter,
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp)
@@ -686,6 +696,7 @@ private fun GroupedTimelineList(
                 dayItems = dayItems,
                 today = today,
                 onToggleStudied = onToggleStudied,
+                onUpdateChecklist = onUpdateChecklist,
                 onEdit = onEdit,
                 onExportSingle = onExportSingle,
                 onDelete = onDelete
@@ -719,14 +730,14 @@ private fun GroupedTimelineList(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Past tests (${past.size})",
+                            text = s.pastTests(past.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = cs.onSurfaceVariant
                         )
                     }
                     Icon(
                         imageVector = if (showPast) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (showPast) "Hide past tests" else "Show past tests",
+                        contentDescription = null,
                         tint = cs.onSurfaceVariant
                     )
                 }
@@ -740,6 +751,7 @@ private fun GroupedTimelineList(
                             dayItems = dayItems,
                             today = today,
                             onToggleStudied = onToggleStudied,
+                            onUpdateChecklist = onUpdateChecklist,
                             onEdit = onEdit,
                             onExportSingle = onExportSingle,
                             onDelete = onDelete
@@ -757,6 +769,7 @@ private fun DayGroupBlock(
     dayItems: List<TestItem>,
     today: LocalDate,
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit,
     onEdit: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onDelete: (TestItem) -> Unit
@@ -784,6 +797,7 @@ private fun DayGroupBlock(
                 shape = stackedItemShape(index, dayItems.size),
                 today = today,
                 onToggleStudied = onToggleStudied,
+                onUpdateChecklist = onUpdateChecklist,
                 onEdit = onEdit,
                 onExportSingle = onExportSingle,
                 onDelete = onDelete
@@ -847,6 +861,7 @@ private fun EmptyRadarCard(
     onLoadSampleTests: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
@@ -876,7 +891,7 @@ private fun EmptyRadarCard(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                text = "Your radar is clear",
+                text = s.emptyTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = cs.onSurface
             )
@@ -884,7 +899,7 @@ private fun EmptyRadarCard(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Upload screenshots from Vulcan (Sprawdziany / Terminarz), or share any screenshot straight to TestRadar.",
+                text = s.emptyBody,
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant
             )
@@ -900,7 +915,7 @@ private fun EmptyRadarCard(
             ) {
                 Icon(Icons.Rounded.DocumentScanner, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Scan Vulcan Screenshots")
+                Text(s.scanScreenshotsCta)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -912,7 +927,7 @@ private fun EmptyRadarCard(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Load Sample Schedule")
+                Text(s.loadSampleSchedule)
             }
         }
     }

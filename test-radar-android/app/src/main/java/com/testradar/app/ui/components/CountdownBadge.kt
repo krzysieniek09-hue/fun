@@ -92,12 +92,13 @@ fun CountdownBadge(
     )
     val shape = expressiveUrgencyShape(daysUntil = daysUntil, isStudied = isStudied, hero = hero)
 
+    val s = com.testradar.app.ui.theme.appStrings()
     val (bigText, subText) = when {
-        isStudied -> "" to "DONE"
-        daysUntil < 0L -> "${-daysUntil}d" to "AGO"
-        daysUntil == 0L -> "0d" to "TODAY"
-        daysUntil == 1L -> "1d" to "TMRW"
-        else -> "${daysUntil}d" to "LEFT"
+        isStudied -> "" to s.badgeDone
+        daysUntil < 0L -> "${-daysUntil}d" to s.badgeAgo
+        daysUntil == 0L -> "0d" to s.badgeToday
+        daysUntil == 1L -> "1d" to s.badgeTmrw
+        else -> "${daysUntil}d" to s.badgeLeft
     }
 
     Surface(

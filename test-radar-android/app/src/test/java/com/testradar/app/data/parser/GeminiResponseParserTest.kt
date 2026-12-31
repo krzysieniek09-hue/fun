@@ -95,4 +95,18 @@ class GeminiResponseParserTest {
         val result = GeminiResponseParser.parseApiResponse("not json at all", refDate)
         assertTrue(result is ParseResult.Error)
     }
+
+    @Test
+    fun picksBestAvailableModelFromGoogleModelsResponse() {
+        val modelsJson = """
+            {
+              "models": [
+                {"name": "models/embedding-001", "supportedGenerationMethods": ["embedContent"]},
+                {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-helium", "supportedGenerationMethods": ["generateContent"]}
+              ]
+            }
+        """.trimIndent()
+        assertEquals("gemini-helium", GeminiResponseParser.pickBestAvailableModel(modelsJson))
+    }
 }

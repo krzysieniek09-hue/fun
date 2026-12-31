@@ -83,6 +83,7 @@ fun MonthlyCalendarView(
     tests: List<TestItem>,
     today: LocalDate = LocalDate.now(),
     onToggleStudied: (TestItem) -> Unit,
+    onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit = { _, _ -> },
     onEdit: (TestItem) -> Unit,
     onExportSingle: (TestItem) -> Unit,
     onDelete: (TestItem) -> Unit,
@@ -103,6 +104,7 @@ fun MonthlyCalendarView(
     }
     val selectedDayTests = testsByDate[selectedDate.toString()].orEmpty()
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -147,8 +149,7 @@ fun MonthlyCalendarView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = if (monthTestCount == 0) "Clear month"
-                                else "$monthTestCount test${if (monthTestCount == 1) "" else "s"}",
+                                text = if (monthTestCount == 0) s.clearMonth else s.testsCount(monthTestCount),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = cs.onSurfaceVariant
                             )
@@ -166,7 +167,7 @@ fun MonthlyCalendarView(
                                     contentColor = cs.onSecondaryContainer
                                 ) {
                                     Text(
-                                        text = "Today",
+                                        text = s.today,
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
@@ -330,7 +331,7 @@ fun MonthlyCalendarView(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Add test")
+                Text(s.addTestShort)
             }
         }
 
@@ -343,7 +344,7 @@ fun MonthlyCalendarView(
                 color = cs.surfaceContainerLow
             ) {
                 Text(
-                    text = "No tests scheduled for this day.",
+                    text = s.noTestsScheduledDay,
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
@@ -357,6 +358,7 @@ fun MonthlyCalendarView(
                         shape = stackedItemShape(index, selectedDayTests.size),
                         today = today,
                         onToggleStudied = onToggleStudied,
+                        onUpdateChecklist = onUpdateChecklist,
                         onEdit = onEdit,
                         onExportSingle = onExportSingle,
                         onDelete = onDelete

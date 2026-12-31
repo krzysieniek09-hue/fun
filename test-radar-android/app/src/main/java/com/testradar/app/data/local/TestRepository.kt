@@ -60,6 +60,10 @@ class TestRepository(private val dao: TestDao) {
 
     suspend fun setStudied(id: Long, studied: Boolean) = dao.setStudied(id, studied)
 
+    suspend fun updateChecklist(id: Long, items: List<com.testradar.app.data.model.StudyCheckItem>) {
+        dao.updateChecklist(id, com.testradar.app.data.model.StudyChecklistCodec.encode(items))
+    }
+
     suspend fun deleteTest(id: Long) = dao.deleteById(id)
 
     suspend fun deleteAll() = dao.deleteAll()
