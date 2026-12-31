@@ -112,7 +112,8 @@ object GeminiResponseParser {
         val friendly = when (statusCode) {
             400 -> apiMessage ?: "Invalid request or unsupported image format."
             401, 403 -> "Invalid or unauthorized Gemini API key. Check your key in Settings."
-            404 -> "Selected Gemini model was not found. Try switching the model in Settings."
+            404 -> apiMessage?.let { "Model not available: $it" }
+                ?: "Selected Gemini model was not found. Try switching the model in Settings."
             429 -> "Gemini free-tier rate limit reached. Wait a moment or switch to Offline OCR."
             in 500..599 -> "Gemini service is temporarily unavailable. Try again or use Offline OCR."
             else -> apiMessage ?: "Request failed (HTTP $statusCode)."

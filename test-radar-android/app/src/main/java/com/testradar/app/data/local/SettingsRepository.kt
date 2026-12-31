@@ -44,11 +44,18 @@ class SettingsRepository(private val context: Context) {
             ?.sortedDescending()
             ?: listOf(3, 1)
 
+        val storedModel = prefs[Keys.GEMINI_MODEL]
+        val activeModel = if (storedModel != null && storedModel in AppSettings.AVAILABLE_MODELS) {
+            storedModel
+        } else {
+            AppSettings.DEFAULT_GEMINI_MODEL
+        }
+
         AppSettings(
             themeMode = themeMode,
             colorSeed = colorSeed,
             geminiApiKey = prefs[Keys.GEMINI_API_KEY].orEmpty(),
-            geminiModel = prefs[Keys.GEMINI_MODEL] ?: AppSettings.DEFAULT_GEMINI_MODEL,
+            geminiModel = activeModel,
             useOfflineOcr = prefs[Keys.USE_OFFLINE_OCR] ?: false,
             remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
             reminderOffsetsDays = offsets,

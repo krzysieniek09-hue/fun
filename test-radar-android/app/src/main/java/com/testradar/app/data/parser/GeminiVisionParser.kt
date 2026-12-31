@@ -44,29 +44,45 @@ class GeminiVisionParser(
             return@withContext ParseResult.Error("No screenshots provided.")
         }
 
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
         val payload = buildRequestPayload(images, referenceDate).toString()
+        val candidateModels = listOf(
+            model,
+            "gemini-helium",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash"
+        ).distinct()
 
-        val request = Request.Builder()
-            .url(url)
-            .addHeader("x-goog-api-key", apiKey.trim())
-            .addHeader("Content-Type", "application/json")
-            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
+        var lastError: ParseResult.Error = ParseResult.Error("Unable to reach Gemini API.")
 
-        try {
-            httpClient.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    return@withContext GeminiResponseParser.mapHttpError(response.code, body)
+        for (candidate in candidateModels) {
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidate:generateContent"
+            val request = Request.Builder()
+                .url(url)
+                .addHeader("x-goog-api-key", apiKey.trim())
+                .addHeader("Content-Type", "application/json")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        return@withContext GeminiResponseParser.parseApiResponse(body, referenceDate)
+                    }
+                    lastError = GeminiResponseParser.mapHttpError(response.code, body)
+                    // Only retry next fallback model on HTTP 404 (model unavailable for project)
+                    if (response.code != 404) {
+                        return@withContext lastError
+                    }
                 }
-                GeminiResponseParser.parseApiResponse(body, referenceDate)
+            } catch (e: Exception) {
+                return@withContext ParseResult.Error(
+                    "Network error: ${e.localizedMessage ?: "Check your internet connection or use Offline OCR."}"
+                )
             }
-        } catch (e: Exception) {
-            ParseResult.Error(
-                "Network error: ${e.localizedMessage ?: "Check your internet connection or use Offline OCR."}"
-            )
         }
+
+        lastError
     }
 
     internal fun buildRequestPayload(
