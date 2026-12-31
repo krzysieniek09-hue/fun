@@ -35,7 +35,7 @@ class SettingsRepository(private val context: Context) {
             ?: ThemeMode.DARK
         val colorSeed = prefs[Keys.COLOR_SEED]
             ?.let { runCatching { ColorSeed.valueOf(it) }.getOrNull() }
-            ?: ColorSeed.PIXEL_BLUE
+            ?: ColorSeed.DYNAMIC
         val offsets = prefs[Keys.REMINDER_OFFSETS]
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }

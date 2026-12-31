@@ -2,10 +2,10 @@ package com.testradar.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,22 +19,31 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,18 +51,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.testradar.app.data.model.TestItem
 import com.testradar.app.ui.ScheduleViewMode
 import com.testradar.app.ui.TestRadarUiState
+import com.testradar.app.ui.components.CountdownBadge
 import com.testradar.app.ui.components.TestCardItem
+import com.testradar.app.ui.components.animateSafeCornerDpAsState
 import com.testradar.app.ui.components.stackedItemShape
+import com.testradar.app.ui.components.urgencyContainerColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val headerDayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.forLanguageTag("pl-PL"))
+private val heroDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl-PL"))
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,6 +90,7 @@ fun DashboardScreen(
 ) {
     val today = remember { LocalDate.now() }
     val cs = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
 
     val subjects = remember(state.tests) {
         state.tests.map { it.subject }.distinct().sorted()
@@ -86,26 +104,30 @@ fun DashboardScreen(
         }.sortedWith(compareBy<TestItem> { it.isStudied }.thenBy { it.dateIso }.thenBy { it.subject })
     }
 
-    val upcomingCount = remember(state.tests, today) {
-        state.tests.count { !it.isStudied && it.daysUntil(today) >= 0L }
-    }
-    val nextDays = remember(state.tests, today) {
+    val nextUpTest = remember(state.tests, today) {
         state.tests
             .filter { !it.isStudied && it.daysUntil(today) >= 0L }
-            .minOfOrNull { it.daysUntil(today) }
+            .minByOrNull { it.dateIso }
     }
+    val thisWeekCount = remember(state.tests, today) {
+        state.tests.count { !it.isStudied && it.daysUntil(today) in 0L..7L }
+    }
+    val studiedCount = remember(state.tests) { state.tests.count { it.isStudied } }
+    val totalCount = state.tests.size
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Expressive Pixel OS Header
+        // Pixel OS Large Expressive Header
         item(key = "header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -116,21 +138,24 @@ fun DashboardScreen(
                         color = cs.onSurface
                     )
                     Spacer(Modifier.height(2.dp))
-                    val subtitle = when {
-                        upcomingCount == 0 -> "All clear — scan a Vulcan screenshot to start"
-                        nextDays == 0L -> "$upcomingCount upcoming • next test is today"
-                        nextDays == 1L -> "$upcomingCount upcoming • next test tomorrow"
-                        else -> "$upcomingCount upcoming • next in ${nextDays}d"
-                    }
+                    val dateStr = today.format(heroDateFormatter)
+                        .replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
                     Text(
-                        text = subtitle,
+                        text = dateStr,
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant
                     )
                 }
 
                 FilledTonalIconButton(
-                    onClick = onExportAll,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onExportAll()
+                    },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = cs.surfaceContainerHigh,
+                        contentColor = cs.onSurface
+                    ),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -141,15 +166,43 @@ fun DashboardScreen(
             }
         }
 
-        // Segmented Pill Toggle (List vs Weekly)
+        // Pixel OS Hero "Next Up" Card + Expressive Stats Row
+        if (nextUpTest != null) {
+            item(key = "hero_next_up") {
+                NextUpHeroCard(
+                    item = nextUpTest,
+                    today = today,
+                    onMarkStudied = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleStudied(nextUpTest)
+                    },
+                    onClick = { onEditTest(nextUpTest) }
+                )
+            }
+        }
+
+        if (totalCount > 0) {
+            item(key = "stats_bento") {
+                QuickStatsBentoRow(
+                    thisWeekCount = thisWeekCount,
+                    studiedCount = studiedCount,
+                    totalCount = totalCount
+                )
+            }
+        }
+
+        // Official Material 3 Expressive Connected Toggle Group (Timeline | Weekly)
         item(key = "view_toggle") {
-            SegmentedViewToggle(
+            ExpressiveViewModeToggle(
                 viewMode = state.viewMode,
-                onSelect = onSetViewMode
+                onSelect = { mode ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSetViewMode(mode)
+                }
             )
         }
 
-        // Morphing Subject Filter Chips
+        // Morphing Subject Filter Chips (crash-free clamped 20dp -> 10dp)
         if (state.tests.isNotEmpty()) {
             item(key = "filters") {
                 Row(
@@ -162,19 +215,28 @@ fun DashboardScreen(
                     MorphingFilterChip(
                         label = "All",
                         selected = state.selectedSubject == null,
-                        onClick = { onSelectSubject(null) }
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectSubject(null)
+                        }
                     )
                     MorphingFilterChip(
                         label = if (state.hideStudied) "Hiding studied" else "Hide studied",
                         selected = state.hideStudied,
                         leadingIcon = Icons.Rounded.DoneAll,
-                        onClick = onToggleHideStudied
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleHideStudied()
+                        }
                     )
                     subjects.forEach { subject ->
                         MorphingFilterChip(
                             label = subject,
                             selected = state.selectedSubject == subject,
-                            onClick = { onSelectSubject(subject) }
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectSubject(subject)
+                            }
                         )
                     }
                 }
@@ -223,6 +285,223 @@ fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NextUpHeroCard(
+    item: TestItem,
+    today: LocalDate,
+    onMarkStudied: () -> Unit,
+    onClick: () -> Unit
+) {
+    val daysUntil = item.daysUntil(today)
+    val (containerBg, containerFg) = urgencyContainerColors(daysUntil, isStudied = false)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(28.dp),
+        color = containerBg,
+        contentColor = containerFg
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CountdownBadge(
+                daysUntil = daysUntil,
+                isStudied = false,
+                size = 76.dp,
+                hero = true
+            )
+
+            Spacer(Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "NEXT UP • ${item.type.labelPl.uppercase()}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = containerFg.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = item.subject,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = containerFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (item.topic.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = item.topic,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = containerFg.copy(alpha = 0.82f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onMarkStudied),
+                    shape = CircleShape,
+                    color = containerFg.copy(alpha = 0.14f),
+                    contentColor = containerFg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Mark studied",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun QuickStatsBentoRow(
+    thisWeekCount: Int,
+    studiedCount: Int,
+    totalCount: Int
+) {
+    val cs = MaterialTheme.colorScheme
+    val progress = if (totalCount > 0) studiedCount.toFloat() / totalCount.toFloat() else 0f
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier.weight(0.9f),
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfaceContainer
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text(
+                    text = "THIS WEEK",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "$thisWeekCount",
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = cs.onSurface
+                )
+                Text(
+                    text = if (thisWeekCount == 1) "upcoming test" else "upcoming tests",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier.weight(1.3f),
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfaceContainer
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "READY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant
+                    )
+                    Text(
+                        text = "$studiedCount / $totalCount",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = cs.primary
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearWavyProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = cs.primary,
+                    trackColor = cs.surfaceContainerHighest
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (studiedCount == totalCount) "All prepared!" else "${totalCount - studiedCount} left to study",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExpressiveViewModeToggle(
+    viewMode: ScheduleViewMode,
+    onSelect: (ScheduleViewMode) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        ToggleButton(
+            checked = viewMode == ScheduleViewMode.LIST,
+            onCheckedChange = { if (it) onSelect(ScheduleViewMode.LIST) },
+            modifier = Modifier.weight(1f),
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            colors = ToggleButtonDefaults.tonalToggleButtonColors()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Timeline")
+        }
+
+        ToggleButton(
+            checked = viewMode == ScheduleViewMode.WEEKLY,
+            onCheckedChange = { if (it) onSelect(ScheduleViewMode.WEEKLY) },
+            modifier = Modifier.weight(1f),
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            colors = ToggleButtonDefaults.tonalToggleButtonColors()
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CalendarViewWeek,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Weekly")
+        }
+    }
+}
+
 @Composable
 private fun GroupedTimelineList(
     tests: List<TestItem>,
@@ -260,12 +539,15 @@ private fun GroupedTimelineList(
                 ?.replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
                 ?: dateIso
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = headerTitle,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    ),
                     color = cs.primary,
-                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
                 )
 
                 dayItems.forEachIndexed { index, item ->
@@ -280,88 +562,6 @@ private fun GroupedTimelineList(
                     )
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SegmentedViewToggle(
-    viewMode: ScheduleViewMode,
-    onSelect: (ScheduleViewMode) -> Unit
-) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(999.dp),
-        color = cs.surfaceContainer
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            SegmentOption(
-                label = "Timeline",
-                icon = Icons.Rounded.FormatListBulleted,
-                selected = viewMode == ScheduleViewMode.LIST,
-                onClick = { onSelect(ScheduleViewMode.LIST) },
-                modifier = Modifier.weight(1f)
-            )
-            SegmentOption(
-                label = "Weekly",
-                icon = Icons.Rounded.CalendarViewWeek,
-                selected = viewMode == ScheduleViewMode.WEEKLY,
-                onClick = { onSelect(ScheduleViewMode.WEEKLY) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SegmentOption(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-    val bg by animateColorAsState(
-        targetValue = if (selected) cs.secondaryContainer else cs.surfaceContainer,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "segBg"
-    )
-    val fg by animateColorAsState(
-        targetValue = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "segFg"
-    )
-    val corner by animateDpAsState(
-        targetValue = if (selected) 16.dp else 999.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "segCorner"
-    )
-
-    Surface(
-        modifier = modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(corner))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(corner),
-        color = bg,
-        contentColor = fg
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -385,9 +585,9 @@ private fun MorphingFilterChip(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "chipFg"
     )
-    val corner by animateDpAsState(
-        targetValue = if (selected) 12.dp else 999.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    // Safe clamped morph (19dp true pill -> 10dp squircle, NEVER 999dp)
+    val corner by animateSafeCornerDpAsState(
+        targetValue = if (selected) 10.dp else 19.dp,
         label = "chipCorner"
     )
 
@@ -407,12 +607,15 @@ private fun MorphingFilterChip(
         ) {
             if (leadingIcon != null) {
                 Icon(imageVector = leadingIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+            } else if (selected) {
+                Icon(imageVector = Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             Text(text = label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyRadarCard(
     onScanScreenshots: () -> Unit,
@@ -421,7 +624,7 @@ private fun EmptyRadarCard(
     val cs = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(32.dp),
         color = cs.surfaceContainer
     ) {
         Column(
@@ -431,47 +634,44 @@ private fun EmptyRadarCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = MaterialShapes.SoftBurst.toShape(),
                 color = cs.primaryContainer,
                 contentColor = cs.onPrimaryContainer,
-                modifier = Modifier.size(64.dp)
+                modifier = Modifier.size(84.dp)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Radar,
                         contentDescription = null,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(40.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             Text(
                 text = "Your radar is clear",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
                 color = cs.onSurface
             )
 
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Upload screenshots from Vulcan (Sprawdziany / Terminarz), or share a screenshot directly to TestRadar from your phone.",
+                text = "Upload screenshots from Vulcan (Sprawdziany / Terminarz), or share any screenshot straight to TestRadar.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
 
             Button(
                 onClick = onScanScreenshots,
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(52.dp)
             ) {
                 Icon(Icons.Rounded.DocumentScanner, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -482,10 +682,10 @@ private fun EmptyRadarCard(
 
             FilledTonalButton(
                 onClick = onLoadSampleTests,
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(48.dp)
             ) {
                 Text("Load Sample Schedule")
             }

@@ -16,7 +16,7 @@ enum class ColorSeed(val label: String) {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val colorSeed: ColorSeed = ColorSeed.PIXEL_BLUE,
+    val colorSeed: ColorSeed = ColorSeed.DYNAMIC,
     val geminiApiKey: String = "",
     val geminiModel: String = DEFAULT_GEMINI_MODEL,
     val useOfflineOcr: Boolean = false,

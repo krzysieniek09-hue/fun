@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -68,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
             val notificationPermLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
-            ) { /* Permission result handled gracefully by ReminderReceiver */ }
+            ) { /* Handled gracefully by ReminderReceiver */ }
 
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -95,23 +94,14 @@ class MainActivity : ComponentActivity() {
                 themeMode = state.settings.themeMode,
                 colorSeed = state.settings.colorSeed
             ) {
-                val hasOverlay = state.isParsing || state.reviewDrafts != null || state.editingTest != null || state.showAddModal
-                val blurModifier = if (hasOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Modifier.blur(8.dp)
-                } else {
-                    Modifier
-                }
-
                 Box(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(blurModifier),
+                        modifier = Modifier.fillMaxSize(),
                         containerColor = MaterialTheme.colorScheme.background,
                         snackbarHost = {
                             SnackbarHost(
                                 hostState = snackbarHostState,
-                                modifier = Modifier.padding(bottom = 96.dp)
+                                modifier = Modifier.padding(bottom = 104.dp)
                             ) { data ->
                                 Snackbar(
                                     snackbarData = data,

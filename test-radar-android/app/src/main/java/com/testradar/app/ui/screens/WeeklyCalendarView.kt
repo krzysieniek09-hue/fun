@@ -1,7 +1,6 @@
 package com.testradar.app.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.testradar.app.data.model.TestItem
 import com.testradar.app.ui.components.TestCardItem
+import com.testradar.app.ui.components.animateSafeCornerDpAsState
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
 import java.time.DayOfWeek
@@ -68,21 +70,17 @@ fun WeeklyCalendarView(
     val days = remember(monday) { (0..6).map { monday.plusDays(it.toLong()) } }
 
     var selectedDate by remember(monday) {
-        mutableStateOf(
-            if (today in days) today else days.first()
-        )
+        mutableStateOf(if (today in days) today else days.first())
     }
 
-    val testsByDate = remember(tests) {
-        tests.groupBy { it.dateIso }
-    }
+    val testsByDate = remember(tests) { tests.groupBy { it.dateIso } }
     val selectedDayTests = testsByDate[selectedDate.toString()].orEmpty()
     val cs = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Week header container
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(28.dp),
             color = cs.surfaceContainer
         ) {
             Column(
@@ -131,7 +129,7 @@ fun WeeklyCalendarView(
 
                         val bg by animateColorAsState(
                             targetValue = when {
-                                isSelected -> cs.primaryContainer
+                                isSelected -> cs.primary
                                 isToday -> cs.surfaceContainerHighest
                                 else -> cs.surfaceContainerLow
                             },
@@ -139,13 +137,12 @@ fun WeeklyCalendarView(
                             label = "dayBg"
                         )
                         val fg by animateColorAsState(
-                            targetValue = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                            targetValue = if (isSelected) cs.onPrimary else cs.onSurface,
                             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                             label = "dayFg"
                         )
-                        val radius by animateDpAsState(
+                        val radius by animateSafeCornerDpAsState(
                             targetValue = if (isSelected) 16.dp else 22.dp,
-                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             label = "dayRadius"
                         )
 
@@ -153,7 +150,10 @@ fun WeeklyCalendarView(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(radius))
-                                .clickable { selectedDate = day },
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedDate = day
+                                },
                             shape = RoundedCornerShape(radius),
                             color = bg,
                             contentColor = fg
@@ -192,7 +192,7 @@ fun WeeklyCalendarView(
                                             modifier = Modifier
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(if (isSelected) cs.primary else dotColor)
+                                                .background(if (isSelected) cs.onPrimary else dotColor)
                                         )
                                     }
                                 }
@@ -224,14 +224,14 @@ fun WeeklyCalendarView(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Pick another day above or switch to List view.",
+                        text = "Pick another day above or switch to Timeline view.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant
                     )
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 selectedDayTests.forEachIndexed { index, item ->
                     TestCardItem(
                         item = item,

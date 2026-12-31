@@ -102,12 +102,14 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     init {
-        // Keep native Android alarms synced whenever tests or reminder preferences change
-        viewModelScope.launch {
+        // Keep native Android alarms synced off the main thread whenever tests or reminder settings change
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             combine(testRepo.observeTests(), settingsRepo.settings) { tests, settings ->
                 tests to settings
             }.collect { (tests, settings) ->
-                ReminderScheduler.syncAll(getApplication(), tests, settings)
+                runCatching {
+                    ReminderScheduler.syncAll(getApplication(), tests, settings)
+                }
             }
         }
     }

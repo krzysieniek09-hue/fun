@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +45,7 @@ fun ParsingOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(cs.scrim.copy(alpha = 0.58f))
+                .background(cs.scrim.copy(alpha = 0.62f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -54,19 +54,20 @@ fun ParsingOverlay(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(32.dp),
                 color = cs.surfaceContainerHigh,
-                tonalElevation = 8.dp,
-                modifier = Modifier.padding(horizontal = 32.dp)
+                tonalElevation = 6.dp,
+                modifier = Modifier.padding(horizontal = 28.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(60.dp),
-                        color = cs.primary
+                    ContainedLoadingIndicator(
+                        modifier = Modifier.size(64.dp),
+                        containerColor = cs.primaryContainer,
+                        indicatorColor = cs.onPrimaryContainer
                     )
                     Spacer(Modifier.height(18.dp))
                     Text(

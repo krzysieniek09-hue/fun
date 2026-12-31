@@ -93,18 +93,26 @@ object ReminderScheduler {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
-                if (canExact) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        trigger.triggerAtMillis,
-                        pi
-                    )
+                val scheduledExact = if (canExact) {
+                    runCatching {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            trigger.triggerAtMillis,
+                            pi
+                        )
+                    }.isSuccess
                 } else {
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        trigger.triggerAtMillis,
-                        pi
-                    )
+                    false
+                }
+
+                if (!scheduledExact) {
+                    runCatching {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            trigger.triggerAtMillis,
+                            pi
+                        )
+                    }
                 }
                 newCodes += trigger.requestCode.toString()
             }

@@ -1,7 +1,6 @@
 package com.testradar.app.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,11 +22,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,8 +43,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -54,6 +72,7 @@ import com.testradar.app.data.model.ThemeMode
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.theme.ColorPalettes
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -69,92 +88,102 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    var apiKeyDraft by remember(settings.geminiApiKey) { mutableStateOf(settings.geminiApiKey) }
+    val haptics = LocalHapticFeedback.current
+
+    // Sync initial API key from DataStore once without fighting user keystrokes
+    var apiKeyDraft by remember { mutableStateOf(settings.geminiApiKey) }
+    var apiKeyInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.geminiApiKey) {
+        if (!apiKeyInitialized && settings.geminiApiKey.isNotEmpty()) {
+            apiKeyDraft = settings.geminiApiKey
+            apiKeyInitialized = true
+        }
+    }
     var showKey by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         item(key = "settings_header") {
-            Column {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.displayMedium,
                     color = cs.onSurface
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Dynamic color, screenshot scanning & reminders",
+                    text = "Wallpaper & style, Vulcan scanning & reminders",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant
                 )
             }
         }
 
-        // Group 1: Appearance (Pixel OS stacked container)
+        // Group 1: Wallpaper & Style (Pixel OS Settings)
         item(key = "appearance_group") {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                SectionLabel("Appearance")
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelSectionHeader("Wallpaper & style")
 
-                // Row 0: Theme Mode
+                // Row 0: Theme Mode connected toggle group
                 Surface(
                     shape = stackedItemShape(0, 2),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                        Spacer(Modifier.height(10.dp))
+                        PixelRowHeader(
+                            icon = Icons.Rounded.DarkMode,
+                            title = "Appearance",
+                            subtitle = "Tonal dark surface or light theme"
+                        )
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                         ) {
-                            ThemeMode.entries.forEach { mode ->
-                                val selected = settings.themeMode == mode
-                                val bg by animateColorAsState(
-                                    if (selected) cs.primaryContainer else cs.surfaceContainerLow,
-                                    label = "themeBtnBg"
-                                )
-                                val fg by animateColorAsState(
-                                    if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                                    label = "themeBtnFg"
-                                )
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .clickable { onSetThemeMode(mode) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = bg,
-                                    contentColor = fg
+                            ThemeMode.entries.forEachIndexed { idx, mode ->
+                                val shapes = when (idx) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    ThemeMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                                ToggleButton(
+                                    checked = settings.themeMode == mode,
+                                    onCheckedChange = {
+                                        if (it) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSetThemeMode(mode)
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shapes = shapes,
+                                    colors = ToggleButtonDefaults.tonalToggleButtonColors()
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(mode.label, style = MaterialTheme.typography.labelLarge)
-                                    }
+                                    Text(mode.label, maxLines = 1)
                                 }
                             }
                         }
                     }
                 }
 
-                // Row 1: Dynamic Color Seed Picker
+                // Row 1: Pixel 4-Quadrant Dynamic Color Swatch Picker
                 Surface(
                     shape = stackedItemShape(1, 2),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Dynamic Color", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                        Text(
-                            "Match your Pixel wallpaper or pick a curated palette",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant
+                        PixelRowHeader(
+                            icon = Icons.Rounded.Palette,
+                            title = "Color palette",
+                            subtitle = "Match your Pixel wallpaper or choose a seed"
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -163,42 +192,14 @@ fun SettingsScreen(
                         ) {
                             ColorSeed.entries.forEach { seed ->
                                 val selected = settings.colorSeed == seed
-                                val swatch = ColorPalettes.previewSwatch(seed)
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable { onSetColorSeed(seed) }
-                                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(swatch)
-                                            .then(
-                                                if (selected) Modifier.border(3.dp, cs.onSurface, CircleShape)
-                                                else Modifier
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = "Selected",
-                                                tint = cs.surface,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
+                                PixelPaletteSwatch(
+                                    seed = seed,
+                                    selected = selected,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSetColorSeed(seed)
                                     }
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = seed.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) cs.primary else cs.onSurfaceVariant,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -208,13 +209,13 @@ fun SettingsScreen(
 
         // Group 2: Screenshot Extraction
         item(key = "scanning_group") {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                SectionLabel("Vulcan Screenshot Scanning")
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelSectionHeader("Vulcan screenshot scanning")
 
                 // Row 0: Offline OCR Toggle
                 Surface(
                     shape = stackedItemShape(0, 2),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -224,17 +225,19 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Offline On-Device OCR", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                            Text(
-                                "Parse screenshots without internet or an API key",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant
+                        Box(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            PixelRowHeader(
+                                icon = Icons.Rounded.DocumentScanner,
+                                title = "Offline on-device OCR",
+                                subtitle = "Extract tests locally with zero internet or API key"
                             )
                         }
-                        Switch(
+                        PixelSwitch(
                             checked = settings.useOfflineOcr,
-                            onCheckedChange = onSetOfflineOcr
+                            onCheckedChange = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetOfflineOcr(it)
+                            }
                         )
                     }
                 }
@@ -242,26 +245,47 @@ fun SettingsScreen(
                 // Row 1: Gemini Free Tier API Key + Model
                 Surface(
                     shape = stackedItemShape(1, 2),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Gemini Vision API Key (Free Tier)", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                        Text(
-                            "Stored only on this device. Create a free key at aistudio.google.com — no credit card needed.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                PixelRowHeader(
+                                    icon = Icons.Rounded.Key,
+                                    title = "Gemini Vision key",
+                                    subtitle = "Free at aistudio.google.com — stored only on this phone"
+                                )
+                            }
+                            if (settings.geminiApiKey.isNotBlank()) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = cs.primaryContainer,
+                                    contentColor = cs.onPrimaryContainer
+                                ) {
+                                    Text(
+                                        text = "Active",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
 
                         OutlinedTextField(
                             value = apiKeyDraft,
                             onValueChange = {
                                 apiKeyDraft = it
+                                apiKeyInitialized = true
                                 onSetApiKey(it)
                             },
                             label = { Text("Google AI Studio API Key") },
@@ -276,11 +300,22 @@ fun SettingsScreen(
                                     )
                                 }
                             },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Text("Model", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text("Vision model", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -290,7 +325,10 @@ fun SettingsScreen(
                             AppSettings.AVAILABLE_MODELS.forEach { model ->
                                 FilterChip(
                                     selected = settings.geminiModel == model,
-                                    onClick = { onSetModel(model) },
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSetModel(model)
+                                    },
                                     label = { Text(model) }
                                 )
                             }
@@ -302,13 +340,13 @@ fun SettingsScreen(
 
         // Group 3: Reminders & Calendar Export
         item(key = "reminders_group") {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                SectionLabel("Reminders & Calendar")
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelSectionHeader("Reminders & calendar")
 
                 // Row 0: Reminders toggle
                 Surface(
                     shape = stackedItemShape(0, 3),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -318,17 +356,19 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Background Notifications", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                            Text(
-                                "Fires native Android alerts even when TestRadar is closed",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant
+                        Box(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            PixelRowHeader(
+                                icon = Icons.Rounded.NotificationsActive,
+                                title = "Background alerts",
+                                subtitle = "Native Android alarms even when closed or rebooted"
                             )
                         }
-                        Switch(
+                        PixelSwitch(
                             checked = settings.remindersEnabled,
-                            onCheckedChange = onSetRemindersEnabled
+                            onCheckedChange = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetRemindersEnabled(it)
+                            }
                         )
                     }
                 }
@@ -336,16 +376,20 @@ fun SettingsScreen(
                 // Row 1: Offsets & Time
                 Surface(
                     shape = stackedItemShape(1, 3),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Remind Me Before", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                        PixelRowHeader(
+                            icon = Icons.Rounded.Schedule,
+                            title = "Alert schedule",
+                            subtitle = "Choose days ahead and notification time"
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -355,13 +399,15 @@ fun SettingsScreen(
                             listOf(7 to "7d", 3 to "3d", 2 to "2d", 1 to "1d", 0 to "Day of").forEach { (days, label) ->
                                 FilterChip(
                                     selected = days in settings.reminderOffsetsDays,
-                                    onClick = { onToggleReminderOffset(days) },
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onToggleReminderOffset(days)
+                                    },
                                     label = { Text(label) }
                                 )
                             }
                         }
 
-                        Text("Reminder Time", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -371,7 +417,10 @@ fun SettingsScreen(
                             listOf(16 to "16:00", 17 to "17:00", 18 to "18:00", 19 to "19:00", 20 to "20:00").forEach { (hour, label) ->
                                 FilterChip(
                                     selected = settings.reminderHour == hour && settings.reminderMinute == 0,
-                                    onClick = { onSetReminderTime(hour, 0) },
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSetReminderTime(hour, 0)
+                                    },
                                     label = { Text(label) }
                                 )
                             }
@@ -382,27 +431,26 @@ fun SettingsScreen(
                 // Row 2: Export .ics
                 Surface(
                     shape = stackedItemShape(2, 3),
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Google Calendar Export", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                        Text(
-                            "Export all upcoming tests with built-in calendar alerts as a standard .ics file.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant
+                        PixelRowHeader(
+                            icon = Icons.Rounded.CalendarMonth,
+                            title = "Google Calendar export",
+                            subtitle = "Export all upcoming tests with built-in alerts (.ics)"
                         )
                         Button(
                             onClick = onExportAllIcs,
-                            shape = RoundedCornerShape(999.dp),
+                            shape = CircleShape,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(48.dp)
                         ) {
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -416,11 +464,140 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun PixelSectionHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+        modifier = Modifier.padding(start = 14.dp, bottom = 6.dp)
     )
+}
+
+@Composable
+private fun PixelRowHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(40.dp),
+            shape = CircleShape,
+            color = cs.secondaryContainer,
+            contentColor = cs.onSecondaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun PixelSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        thumbContent = if (checked) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                )
+            }
+        } else {
+            null
+        }
+    )
+}
+
+/**
+ * Pixel Wallpaper & Style 4-quadrant split Material You color circle.
+ */
+@Composable
+private fun PixelPaletteSwatch(
+    seed: ColorSeed,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val previewScheme = remember(seed) { ColorPalettes.schemeFor(seed, darkTheme = true) }
+    val topHalf: Color = if (seed == ColorSeed.DYNAMIC) cs.primary else previewScheme.primary
+    val bottomLeft: Color = if (seed == ColorSeed.DYNAMIC) cs.secondaryContainer else previewScheme.secondaryContainer
+    val bottomRight: Color = if (seed == ColorSeed.DYNAMIC) cs.tertiaryContainer else previewScheme.tertiaryContainer
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .then(
+                    if (selected) Modifier.border(2.5.dp, cs.primary, CircleShape)
+                    else Modifier
+                )
+                .padding(4.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val halfH = size.height / 2f
+                val halfW = size.width / 2f
+                drawRect(color = topHalf, topLeft = Offset.Zero, size = Size(size.width, halfH))
+                drawRect(color = bottomLeft, topLeft = Offset(0f, halfH), size = Size(halfW, halfH))
+                drawRect(color = bottomRight, topLeft = Offset(halfW, halfH), size = Size(halfW, halfH))
+            }
+            if (selected) {
+                Surface(
+                    shape = CircleShape,
+                    color = cs.surface,
+                    contentColor = cs.primary,
+                    modifier = Modifier.size(22.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selected",
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = seed.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) cs.primary else cs.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
+    }
 }

@@ -1,7 +1,6 @@
 package com.testradar.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +21,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,7 +33,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 
 enum class AppTab {
@@ -51,81 +54,70 @@ fun FloatingNavToolbar(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(bottom = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Pill-shaped Pixel OS floating toolbar
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = cs.surfaceContainerHighest,
-                tonalElevation = 4.dp,
-                shadowElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        HorizontalFloatingToolbar(
+            expanded = true,
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                toolbarContainerColor = cs.surfaceContainerHighest,
+                toolbarContentColor = cs.onSurface
+            ),
+            floatingActionButton = {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onScanScreenshots()
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = cs.primaryContainer,
+                    contentColor = cs.onPrimaryContainer
                 ) {
-                    ToolbarTabPill(
-                        label = "Radar",
-                        selected = selectedTab == AppTab.SCHEDULE,
-                        selectedIcon = Icons.AutoMirrored.Rounded.EventNote,
-                        unselectedIcon = Icons.AutoMirrored.Outlined.EventNote,
-                        onClick = { onSelectTab(AppTab.SCHEDULE) }
+                    Icon(
+                        imageVector = Icons.Rounded.DocumentScanner,
+                        contentDescription = "Scan Vulcan screenshots",
+                        modifier = Modifier.size(26.dp)
                     )
-                    ToolbarTabPill(
-                        label = "Settings",
-                        selected = selectedTab == AppTab.SETTINGS,
-                        selectedIcon = Icons.Rounded.Settings,
-                        unselectedIcon = Icons.Outlined.Settings,
-                        onClick = { onSelectTab(AppTab.SETTINGS) }
-                    )
-
-                    Surface(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable(onClick = onAddManual),
-                        shape = RoundedCornerShape(999.dp),
-                        color = cs.surfaceContainerHigh,
-                        contentColor = cs.onSurface
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Add test manually",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
                 }
             }
-
-            // Expressive rounded-square FAB for screenshot upload
-            FloatingActionButton(
-                onClick = onScanScreenshots,
-                shape = RoundedCornerShape(20.dp),
-                containerColor = cs.primaryContainer,
-                contentColor = cs.onPrimaryContainer,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 4.dp,
-                    pressedElevation = 8.dp
-                ),
-                modifier = Modifier.size(60.dp)
+        ) {
+            ToolbarTabItem(
+                label = "Radar",
+                selected = selectedTab == AppTab.SCHEDULE,
+                selectedIcon = Icons.AutoMirrored.Rounded.EventNote,
+                unselectedIcon = Icons.AutoMirrored.Outlined.EventNote,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectTab(AppTab.SCHEDULE)
+                }
+            )
+            Spacer(Modifier.width(4.dp))
+            ToolbarTabItem(
+                label = "Settings",
+                selected = selectedTab == AppTab.SETTINGS,
+                selectedIcon = Icons.Rounded.Settings,
+                unselectedIcon = Icons.Outlined.Settings,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectTab(AppTab.SETTINGS)
+                }
+            )
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onAddManual()
+                }
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.DocumentScanner,
-                    contentDescription = "Scan Vulcan screenshots",
-                    modifier = Modifier.size(26.dp)
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Add test manually",
+                    tint = cs.onSurfaceVariant
                 )
             }
         }
@@ -134,7 +126,7 @@ fun FloatingNavToolbar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ToolbarTabPill(
+private fun ToolbarTabItem(
     label: String,
     selected: Boolean,
     selectedIcon: ImageVector,
@@ -143,7 +135,7 @@ private fun ToolbarTabPill(
 ) {
     val cs = MaterialTheme.colorScheme
     val bg by animateColorAsState(
-        targetValue = if (selected) cs.secondaryContainer else cs.surfaceContainerHighest,
+        targetValue = if (selected) cs.secondaryContainer else Color.Transparent,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "tabBg"
     )
@@ -152,31 +144,31 @@ private fun ToolbarTabPill(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "tabFg"
     )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (selected) 20.dp else 999.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    // Safe pill-to-squircle morph (22dp -> 14dp, clamped >= 0dp) — zero negative overshoot crash
+    val corner by animateSafeCornerDpAsState(
+        targetValue = if (selected) 14.dp else 22.dp,
         label = "tabCorner"
     )
 
     Surface(
         modifier = Modifier
             .height(44.dp)
-            .clip(RoundedCornerShape(cornerRadius))
+            .clip(RoundedCornerShape(corner))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(cornerRadius),
+        shape = RoundedCornerShape(corner),
         color = bg,
         contentColor = fg
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = if (selected) selectedIcon else unselectedIcon,
                 contentDescription = label,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge
