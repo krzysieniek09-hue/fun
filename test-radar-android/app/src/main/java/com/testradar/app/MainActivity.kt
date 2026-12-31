@@ -43,6 +43,8 @@ import com.testradar.app.ui.screens.EditTestSheet
 import com.testradar.app.ui.screens.ReviewSheet
 import com.testradar.app.ui.screens.SettingsScreen
 import com.testradar.app.ui.theme.TestRadarTheme
+import com.testradar.app.ui.theme.stringsFor
+import com.testradar.app.util.ShareIntentValidator
 
 class MainActivity : ComponentActivity() {
 
@@ -52,7 +54,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        handleSharedScreenshots(intent)
+        // Guard against re-processing share/shortcut intents across screen rotations
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,7 +65,7 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
 
             val photoPickerLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
+                contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = ShareIntentValidator.MAX_SHARED_IMAGES)
             ) { uris ->
                 if (uris.isNotEmpty()) {
                     viewModel.parseScreenshots(uris)
@@ -71,6 +76,12 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.RequestPermission()
             ) { /* Handled gracefully by ReminderReceiver */ }
 
+            val launchPicker = {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
@@ -80,24 +91,37 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(state.snackbarMessage, state.canUndoDelete) {
-                val msg = state.snackbarMessage ?: return@LaunchedEffect
-                val result = snackbarHostState.showSnackbar(
-                    message = msg,
-                    actionLabel = if (state.canUndoDelete) "Undo" else null,
-                    duration = if (state.canUndoDelete) SnackbarDuration.Long else SnackbarDuration.Short
-                )
-                if (result == SnackbarResult.ActionPerformed && state.canUndoDelete) {
-                    viewModel.undoLastDelete()
-                } else {
-                    viewModel.clearSnackbar()
+            LaunchedEffect(state.pendingQuickScan) {
+                if (state.pendingQuickScan) {
+                    viewModel.consumeQuickScan()
+                    launchPicker()
                 }
             }
 
-            val launchPicker = {
-                photoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            LaunchedEffect(state.snackbarMessage, state.canUndoDelete, state.canRetryOfflineOcr) {
+                val msg = state.snackbarMessage ?: return@LaunchedEffect
+                val strings = stringsFor(state.settings.language)
+                val actionLabel = when {
+                    state.canUndoDelete -> strings.undo
+                    state.canRetryOfflineOcr -> strings.tryOfflineOcr
+                    else -> null
+                }
+                val result = snackbarHostState.showSnackbar(
+                    message = msg,
+                    actionLabel = actionLabel,
+                    duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short
                 )
+                when {
+                    result == SnackbarResult.ActionPerformed && state.canUndoDelete -> {
+                        viewModel.undoLastDelete()
+                    }
+                    result == SnackbarResult.ActionPerformed && state.canRetryOfflineOcr -> {
+                        viewModel.retryLastScanWithOfflineOcr()
+                    }
+                    else -> {
+                        viewModel.clearSnackbar()
+                    }
+                }
             }
 
             TestRadarTheme(
@@ -172,6 +196,15 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onToggleReminderOffset = viewModel::toggleReminderOffset,
                                         onSetReminderTime = viewModel::setReminderTime,
+                                        onSendTestNotification = {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                                != PackageManager.PERMISSION_GRANTED
+                                            ) {
+                                                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                            viewModel.sendTestNotification(context)
+                                        },
                                         onExportAllIcs = { viewModel.exportAllUpcomingIcs(context) },
                                         onClearPastTests = viewModel::clearPastTests,
                                         onClearAllTests = viewModel::clearAllTests
@@ -221,12 +254,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleSharedScreenshots(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handleSharedScreenshots(intent: Intent?) {
+    private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
-        val uris: List<Uri> = when (intent.action) {
+        when (intent.action) {
+            ACTION_QUICK_SCAN -> {
+                intent.action = null
+                viewModel.requestQuickScan()
+            }
+            ACTION_QUICK_ADD -> {
+                intent.action = null
+                viewModel.openAddModal()
+            }
             Intent.ACTION_SEND -> {
                 val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -234,20 +276,34 @@ class MainActivity : ComponentActivity() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 }
-                listOfNotNull(uri)
+                intent.action = null
+                val valid = ShareIntentValidator.filterSharedUris(this, listOfNotNull(uri))
+                if (valid.isNotEmpty()) {
+                    viewModel.parseScreenshots(valid)
+                } else if (uri != null) {
+                    viewModel.showMessage("Unsupported shared file — please share a screenshot image.")
+                }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
                 }
+                intent.action = null
+                val valid = ShareIntentValidator.filterSharedUris(this, raw)
+                if (valid.isNotEmpty()) {
+                    viewModel.parseScreenshots(valid)
+                } else if (raw.isNotEmpty()) {
+                    viewModel.showMessage("Unsupported shared files — please share screenshot images.")
+                }
             }
-            else -> emptyList()
         }
-        if (uris.isNotEmpty()) {
-            viewModel.parseScreenshots(uris)
-        }
+    }
+
+    companion object {
+        const val ACTION_QUICK_SCAN = "com.testradar.app.ACTION_QUICK_SCAN"
+        const val ACTION_QUICK_ADD = "com.testradar.app.ACTION_QUICK_ADD"
     }
 }

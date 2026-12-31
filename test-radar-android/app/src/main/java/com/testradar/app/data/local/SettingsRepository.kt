@@ -60,7 +60,7 @@ class SettingsRepository(private val context: Context) {
             themeMode = themeMode,
             colorSeed = colorSeed,
             language = language,
-            geminiApiKey = prefs[Keys.GEMINI_API_KEY].orEmpty(),
+            geminiApiKey = ApiKeyCipher.decrypt(prefs[Keys.GEMINI_API_KEY].orEmpty()),
             geminiModel = activeModel,
             useOfflineOcr = prefs[Keys.USE_OFFLINE_OCR] ?: false,
             remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
@@ -71,6 +71,18 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun current(): AppSettings = settings.first()
+
+    /**
+     * Re-encrypts any pre-v1.4.0 plaintext Gemini API key using Android Keystore AES-256-GCM.
+     */
+    suspend fun migratePlaintextApiKeyIfNeeded() {
+        context.settingsDataStore.edit { prefs ->
+            val raw = prefs[Keys.GEMINI_API_KEY].orEmpty()
+            if (raw.isNotBlank() && !ApiKeyCipher.isEncrypted(raw)) {
+                prefs[Keys.GEMINI_API_KEY] = ApiKeyCipher.encrypt(raw)
+            }
+        }
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
@@ -85,7 +97,9 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setGeminiApiKey(key: String) {
-        context.settingsDataStore.edit { it[Keys.GEMINI_API_KEY] = key.trim() }
+        val trimmed = key.trim()
+        val stored = if (trimmed.isEmpty()) "" else ApiKeyCipher.encrypt(trimmed)
+        context.settingsDataStore.edit { it[Keys.GEMINI_API_KEY] = stored }
     }
 
     suspend fun setGeminiModel(model: String) {

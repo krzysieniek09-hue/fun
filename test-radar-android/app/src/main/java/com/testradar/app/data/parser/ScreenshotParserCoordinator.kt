@@ -21,13 +21,14 @@ class ScreenshotParserCoordinator(
         uris: List<Uri>,
         settings: AppSettings,
         existingTests: List<TestItem>,
-        referenceDate: LocalDate = LocalDate.now()
+        referenceDate: LocalDate = LocalDate.now(),
+        forceOfflineOcr: Boolean = false
     ): ParseResult {
         if (uris.isEmpty()) {
             return ParseResult.Error("Select at least one Vulcan screenshot.")
         }
 
-        val useOffline = settings.useOfflineOcr || settings.geminiApiKey.isBlank()
+        val useOffline = forceOfflineOcr || settings.useOfflineOcr || settings.geminiApiKey.isBlank()
 
         val rawResult = if (useOffline) {
             OfflineOcrParser.parseImages(context, uris, referenceDate)
@@ -67,6 +68,11 @@ class ScreenshotParserCoordinator(
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, bounds)
             }
+
+            // Reject non-image files or decompression bombs (> 100 megapixels)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val totalPixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+            if (totalPixels > 100_000_000L) return null
 
             // Downscale very large screenshots to max ~1600px longest side for fast, sharp vision parsing
             val maxDim = 1600

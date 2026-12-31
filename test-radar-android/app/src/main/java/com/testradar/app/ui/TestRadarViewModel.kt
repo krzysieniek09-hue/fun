@@ -62,6 +62,8 @@ data class TestRadarUiState(
     val showAddModal: Boolean = false,
     val snackbarMessage: String? = null,
     val canUndoDelete: Boolean = false,
+    val canRetryOfflineOcr: Boolean = false,
+    val pendingQuickScan: Boolean = false,
     val apiKeyTestState: ApiKeyTestState = ApiKeyTestState.Idle
 )
 
@@ -80,6 +82,8 @@ private data class LocalUiState(
     val showAddModal: Boolean = false,
     val snackbarMessage: String? = null,
     val canUndoDelete: Boolean = false,
+    val canRetryOfflineOcr: Boolean = false,
+    val pendingQuickScan: Boolean = false,
     val apiKeyTestState: ApiKeyTestState = ApiKeyTestState.Idle
 )
 
@@ -93,6 +97,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val localState = MutableStateFlow(LocalUiState())
     private var lastDeletedTest: TestItem? = null
+    private var lastFailedGeminiUris: List<Uri> = emptyList()
 
     val uiState: StateFlow<TestRadarUiState> = combine(
         testRepo.observeTests(),
@@ -116,6 +121,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             showAddModal = local.showAddModal,
             snackbarMessage = local.snackbarMessage,
             canUndoDelete = local.canUndoDelete,
+            canRetryOfflineOcr = local.canRetryOfflineOcr,
+            pendingQuickScan = local.pendingQuickScan,
             apiKeyTestState = local.apiKeyTestState
         )
     }.stateIn(
@@ -126,6 +133,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            runCatching { settingsRepo.migratePlaintextApiKeyIfNeeded() }
             combine(testRepo.observeTests(), settingsRepo.settings) { tests, settings ->
                 tests to settings
             }.collect { (tests, settings) ->
@@ -133,7 +141,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                     ReminderScheduler.syncAll(getApplication(), tests, settings)
                 }
                 runCatching {
-                    com.testradar.app.widget.TestRadarWidgetProvider.refreshAll(getApplication())
+                    com.testradar.app.widget.WidgetUpdater.refreshAll(getApplication())
                 }
             }
         }
@@ -151,13 +159,48 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun toggleHideStudied() = localState.update { it.copy(hideStudied = !it.hideStudied) }
 
-    fun clearSnackbar() = localState.update { it.copy(snackbarMessage = null, canUndoDelete = false) }
+    fun clearSnackbar() = localState.update {
+        it.copy(snackbarMessage = null, canUndoDelete = false, canRetryOfflineOcr = false)
+    }
 
-    fun parseScreenshots(uris: List<Uri>) {
+    fun showMessage(message: String) = localState.update {
+        it.copy(snackbarMessage = message, canUndoDelete = false, canRetryOfflineOcr = false)
+    }
+
+    fun requestQuickScan() = localState.update {
+        it.copy(selectedTab = AppTab.SCHEDULE, pendingQuickScan = true)
+    }
+
+    fun consumeQuickScan() = localState.update {
+        it.copy(pendingQuickScan = false)
+    }
+
+    fun retryLastScanWithOfflineOcr() {
+        val uris = lastFailedGeminiUris
+        lastFailedGeminiUris = emptyList()
+        if (uris.isNotEmpty()) {
+            parseScreenshots(uris, forceOfflineOcr = true)
+        }
+    }
+
+    fun sendTestNotification(context: Context) {
+        val isPl = uiState.value.settings.language == com.testradar.app.data.model.AppLanguage.PL
+        val strings = com.testradar.app.ui.theme.stringsFor(uiState.value.settings.language)
+        val ok = ReminderScheduler.sendTestNotification(context, isPl)
+        localState.update {
+            it.copy(
+                snackbarMessage = if (ok) strings.testNotificationSent else strings.testNotificationDenied,
+                canUndoDelete = false,
+                canRetryOfflineOcr = false
+            )
+        }
+    }
+
+    fun parseScreenshots(uris: List<Uri>, forceOfflineOcr: Boolean = false) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val currentSettings = settingsRepo.current()
-            val willUseOffline = currentSettings.useOfflineOcr || currentSettings.geminiApiKey.isBlank()
+            val willUseOffline = forceOfflineOcr || currentSettings.useOfflineOcr || currentSettings.geminiApiKey.isBlank()
             val status = if (willUseOffline) {
                 "Running offline OCR on ${uris.size} screenshot${if (uris.size > 1) "s" else ""}..."
             } else {
@@ -168,7 +211,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                 it.copy(
                     selectedTab = AppTab.SCHEDULE,
                     isParsing = true,
-                    parsingStatus = status
+                    parsingStatus = status,
+                    canRetryOfflineOcr = false
                 )
             }
 
@@ -176,20 +220,25 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             val result = coordinator.parseUris(
                 uris = uris,
                 settings = currentSettings,
-                existingTests = existing
+                existingTests = existing,
+                forceOfflineOcr = forceOfflineOcr
             )
 
             when (result) {
                 is ParseResult.Error -> {
+                    val offerOfflineRetry = !willUseOffline
+                    lastFailedGeminiUris = if (offerOfflineRetry) uris else emptyList()
                     localState.update {
                         it.copy(
                             isParsing = false,
                             snackbarMessage = result.message,
-                            canUndoDelete = false
+                            canUndoDelete = false,
+                            canRetryOfflineOcr = offerOfflineRetry
                         )
                     }
                 }
                 is ParseResult.Success -> {
+                    lastFailedGeminiUris = emptyList()
                     if (result.drafts.isEmpty()) {
                         val hint = if (result.engineUsed == ParserEngine.OFFLINE_OCR && currentSettings.geminiApiKey.isBlank()) {
                             "No tests detected via Offline OCR. Add a free Gemini API key in Settings for higher accuracy."
@@ -200,7 +249,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                             it.copy(
                                 isParsing = false,
                                 snackbarMessage = hint,
-                                canUndoDelete = false
+                                canUndoDelete = false,
+                                canRetryOfflineOcr = false
                             )
                         }
                     } else {
@@ -208,7 +258,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                             it.copy(
                                 isParsing = false,
                                 reviewDrafts = result.drafts,
-                                lastParserEngine = result.engineUsed
+                                lastParserEngine = result.engineUsed,
+                                canRetryOfflineOcr = false
                             )
                         }
                     }

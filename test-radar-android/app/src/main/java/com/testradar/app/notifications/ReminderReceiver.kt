@@ -41,6 +41,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 repo.setStudied(testId, true)
                 val settings = SettingsRepository(context).current()
                 ReminderScheduler.syncAll(context, repo.getAllTests(), settings)
+                com.testradar.app.widget.WidgetUpdater.refreshAll(context)
             } finally {
                 pendingResult.finish()
             }

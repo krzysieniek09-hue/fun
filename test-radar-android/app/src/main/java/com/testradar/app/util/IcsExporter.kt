@@ -87,7 +87,14 @@ object IcsExporter {
         if (tests.isEmpty()) return false
         return runCatching {
             val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            // Remove stale exported .ics files so cacheDir doesn't grow unbounded
+            exportDir.listFiles()?.forEach { existing ->
+                if (existing.isFile && existing.extension.equals("ics", ignoreCase = true)) {
+                    existing.delete()
+                }
+            }
             val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .let { if (it.endsWith(".ics", ignoreCase = true)) it else "$it.ics" }
             val file = File(exportDir, safeName)
             file.writeText(buildIcs(tests, settings), Charsets.UTF_8)
 
@@ -111,8 +118,18 @@ object IcsExporter {
         }.getOrDefault(false)
     }
 
+    internal fun sanitizeControlChars(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            val code = ch.code
+            val allowed = ch == '\n' || ch == '\r' || ch == '\t' || (code >= 0x20 && code != 0x7F)
+            if (allowed) sb.append(ch)
+        }
+        return sb.toString()
+    }
+
     private fun escapeText(raw: String): String {
-        return raw
+        return sanitizeControlChars(raw)
             .replace("\\", "\\\\")
             .replace("\r\n", "\n")
             .replace("\r", "\n")

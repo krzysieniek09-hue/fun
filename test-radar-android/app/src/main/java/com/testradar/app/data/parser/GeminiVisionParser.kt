@@ -12,6 +12,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -34,6 +35,24 @@ class GeminiVisionParser(
         .build()
 ) {
 
+    companion object {
+        private val MODEL_ID_REGEX = Regex("^[a-zA-Z0-9._-]{1,64}$")
+        internal const val MAX_RESPONSE_BYTES = 1_048_576L // 1 MB safety cap
+
+        fun isValidModelId(model: String): Boolean {
+            return MODEL_ID_REGEX.matches(model) && !model.contains("..")
+        }
+
+        internal fun readBoundedBody(body: ResponseBody?, maxBytes: Long = MAX_RESPONSE_BYTES): String {
+            if (body == null) return ""
+            val source = body.source()
+            source.request(maxBytes)
+            val buffer = source.buffer
+            val bytesToRead = minOf(buffer.size, maxBytes)
+            return buffer.clone().readUtf8(bytesToRead)
+        }
+    }
+
     suspend fun testApiKey(
         apiKey: String,
         model: String
@@ -42,9 +61,13 @@ class GeminiVisionParser(
         if (trimmedKey.isBlank()) {
             return@withContext ApiKeyCheckResult.Error("Enter an API key first.")
         }
+        val safeModel = model.trim()
+        if (!isValidModelId(safeModel)) {
+            return@withContext ApiKeyCheckResult.Error("Invalid Gemini model identifier.")
+        }
 
         val startMs = System.currentTimeMillis()
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$safeModel"
         val request = Request.Builder()
             .url(url)
             .addHeader("x-goog-api-key", trimmedKey)
@@ -53,18 +76,18 @@ class GeminiVisionParser(
 
         try {
             httpClient.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
+                val body = readBoundedBody(response.body)
                 val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
                 if (response.isSuccessful) {
                     return@withContext ApiKeyCheckResult.Success(
-                        message = "Connected to $model (${elapsed} ms)",
-                        resolvedModel = model
+                        message = "Connected to $safeModel (${elapsed} ms)",
+                        resolvedModel = safeModel
                     )
                 }
                 if (response.code == 404) {
                     // Check available models on this key so user sees a working model immediately
                     val suggested = findWorkingModelOnKey(trimmedKey)
-                    return@withContext if (suggested != null) {
+                    return@withContext if (suggested != null && isValidModelId(suggested)) {
                         ApiKeyCheckResult.Success(
                             message = "Key valid! Switched to available model: $suggested (${elapsed} ms)",
                             resolvedModel = suggested
@@ -91,7 +114,7 @@ class GeminiVisionParser(
         return runCatching {
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string().orEmpty()
+                val body = readBoundedBody(resp.body)
                 GeminiResponseParser.pickBestAvailableModel(body)
             }
         }.getOrNull()
@@ -114,11 +137,15 @@ class GeminiVisionParser(
 
         val payload = buildRequestPayload(images, referenceDate).toString()
         val candidateModels = listOf(
-            model,
+            model.trim(),
             "gemini-helium",
             "gemini-3.5-flash-lite",
             "gemini-3.8-flash"
-        ).distinct()
+        ).filter { isValidModelId(it) }.distinct()
+
+        if (candidateModels.isEmpty()) {
+            return@withContext ParseResult.Error("No valid Gemini model configured.")
+        }
 
         var lastError: ParseResult.Error = ParseResult.Error("Unable to reach Gemini API.")
 
@@ -133,7 +160,7 @@ class GeminiVisionParser(
 
             try {
                 httpClient.newCall(request).execute().use { response ->
-                    val body = response.body?.string().orEmpty()
+                    val body = readBoundedBody(response.body)
                     if (response.isSuccessful) {
                         return@withContext GeminiResponseParser.parseApiResponse(body, referenceDate)
                     }

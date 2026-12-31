@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_surface">#1B1E24</color>
-    <color name="widget_row_surface">#262A32</color>
-    <color name="widget_on_surface">#E6E8EF</color>
-    <color name="widget_on_surface_variant">#B7BCC9</color>
-    <color name="widget_accent">#A8C7FA</color>
-    <color name="widget_accent_bg">#0842A0</color>
-    <color name="widget_on_accent_bg">#D3E3FD</color>
-    <color name="widget_urgent_bg">#93000A</color>
-    <color name="widget_urgent_fg">#FFDAD6</color>
-    <color name="widget_soon_bg">#653E00</color>
-    <color name="widget_soon_fg">#FFDDB0</color>
+    <!-- Light mode fallback (Android 8-11) -->
+    <color name="widget_surface">#F3F5FA</color>
+    <color name="widget_row_surface">#E5EBF5</color>
+    <color name="widget_on_surface">#181C22</color>
+    <color name="widget_on_surface_variant">#454B57</color>
+    <color name="widget_accent">#0B57D0</color>
+    <color name="widget_accent_bg">#D3E3FD</color>
+    <color name="widget_on_accent_bg">#041E49</color>
+    <color name="widget_pill_bg">#DCE6F7</color>
+    <color name="widget_pill_fg">#0B57D0</color>
+    <color name="widget_progress_track">#D2DBE9</color>
+    <color name="widget_progress_fill">#0B57D0</color>
+    <color name="widget_urgent_bg">#FFDAD6</color>
+    <color name="widget_urgent_fg">#410002</color>
+    <color name="widget_soon_bg">#FFDDB0</color>
+    <color name="widget_soon_fg">#3D2400</color>
+    <color name="widget_done_bg">#C4EED0</color>
+    <color name="widget_done_fg">#072711</color>
 </resources>

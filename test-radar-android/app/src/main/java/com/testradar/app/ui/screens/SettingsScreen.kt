@@ -102,6 +102,7 @@ fun SettingsScreen(
     onSetRemindersEnabled: (Boolean) -> Unit,
     onToggleReminderOffset: (Int) -> Unit,
     onSetReminderTime: (Int, Int) -> Unit,
+    onSendTestNotification: () -> Unit,
     onExportAllIcs: () -> Unit,
     onClearPastTests: () -> Unit,
     onClearAllTests: () -> Unit,
@@ -570,6 +571,25 @@ fun SettingsScreen(
                                     label = { Text(label) }
                                 )
                             }
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSendTestNotification()
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(s.testNotificationCta)
                         }
                     }
                 }

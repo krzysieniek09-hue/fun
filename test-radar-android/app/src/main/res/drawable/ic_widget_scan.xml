@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Document scanner / screenshot scan icon -->
+    <path
+        android:fillColor="@color/widget_on_accent_bg"
+        android:pathData="M7,3H4C3.45,3 3,3.45 3,4V7H5V5H7V3ZM20,3H17V5H19V7H21V4C21,3.45 20.55,3 20,3ZM5,17H3V20C3,20.55 3.45,21 4,21H7V19H5V17ZM19,19H17V21H20C20.55,21 21,20.55 21,20V17H19V19ZM8,7H16C16.55,7 17,7.45 17,8V16C17,16.55 16.55,17 16,17H8C7.45,17 7,16.55 7,16V8C7,7.45 7.45,7 8,7ZM9,10V11.5H15V10H9ZM9,13V14.5H13V13H9Z" />
+</vector>

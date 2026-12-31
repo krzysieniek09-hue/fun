@@ -1,26 +1,17 @@
 package com.testradar.app.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
-import com.testradar.app.MainActivity
 import com.testradar.app.R
-import com.testradar.app.data.local.SettingsRepository
-import com.testradar.app.data.local.TestRadarDatabase
-import com.testradar.app.data.model.AppLanguage
 import com.testradar.app.data.model.TestItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 class TestRadarWidgetProvider : AppWidgetProvider() {
 
@@ -32,7 +23,8 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                updateWidgets(context, appWidgetManager, appWidgetIds)
+                val loaded = WidgetDataLoader.load(context)
+                renderWidgets(context, appWidgetManager, appWidgetIds, loaded)
             } finally {
                 pendingResult.finish()
             }
@@ -40,8 +32,6 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private val dateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("pl-PL"))
-
         private data class RowIds(
             val row: Int,
             val badge: Int,
@@ -56,48 +46,31 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
         )
 
         fun refreshAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, TestRadarWidgetProvider::class.java))
-            if (ids.isEmpty()) return
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching { updateWidgets(context, manager, ids) }
-            }
+            WidgetUpdater.refreshAll(context)
         }
 
-        private suspend fun updateWidgets(
+        fun renderWidgets(
             context: Context,
             manager: AppWidgetManager,
-            appWidgetIds: IntArray
+            appWidgetIds: IntArray,
+            loaded: LoadedWidgetState
         ) {
-            val dao = TestRadarDatabase.getInstance(context).testDao()
-            val settings = SettingsRepository(context).current()
-            val isPl = settings.language == AppLanguage.PL
-            val today = LocalDate.now()
-
-            val upcoming = dao.getAll()
-                .filter { !it.isStudied && it.daysUntil(today) >= 0L }
-                .sortedBy { it.dateIso }
-
-            val launchIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val clickPi = PendingIntent.getActivity(
-                context,
-                0,
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val openPi = WidgetDataLoader.openAppPendingIntent(context, requestCode = 0)
+            val scanPi = WidgetDataLoader.quickScanPendingIntent(context, requestCode = 1)
+            val snapshot = loaded.snapshot
+            val upcoming = snapshot.upcomingUnstudied
+            val isPl = loaded.isPolish
+            val today = loaded.today
 
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_test_radar)
-                views.setOnClickPendingIntent(R.id.widget_root, clickPi)
+                views.setOnClickPendingIntent(R.id.widget_root, openPi)
+                views.setOnClickPendingIntent(R.id.widget_scan_btn, scanPi)
 
-                val countLabel = when {
-                    upcoming.isEmpty() -> if (isPl) "Czysto" else "Clear"
-                    isPl -> "Nadchodzące: ${upcoming.size}"
-                    else -> "${upcoming.size} upcoming"
-                }
-                views.setTextViewText(R.id.widget_count, countLabel)
+                views.setTextViewText(
+                    R.id.widget_count,
+                    WidgetStatsCalculator.formatCompletedPill(snapshot)
+                )
 
                 if (upcoming.isEmpty()) {
                     views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
@@ -133,15 +106,11 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
             isPl: Boolean
         ) {
             val days = item.daysUntil(today)
-            val badgeText = when {
-                days == 0L -> if (isPl) "DZIŚ" else "TODAY"
-                days == 1L -> if (isPl) "1d" else "1d"
-                else -> "${days}d"
-            }
-            val (bgRes, fgRes) = when {
-                days <= 2L -> R.drawable.widget_badge_urgent to R.color.widget_urgent_fg
-                days in 3L..5L -> R.drawable.widget_badge_soon to R.color.widget_soon_fg
-                else -> R.drawable.widget_badge_normal to R.color.widget_on_accent_bg
+            val badgeText = WidgetStatsCalculator.formatCountdownBadge(days, isPl)
+            val (bgRes, fgRes) = when (WidgetStatsCalculator.urgencyFor(days)) {
+                WidgetUrgency.URGENT -> R.drawable.widget_badge_urgent to R.color.widget_urgent_fg
+                WidgetUrgency.SOON -> R.drawable.widget_badge_soon to R.color.widget_soon_fg
+                WidgetUrgency.NORMAL -> R.drawable.widget_badge_normal to R.color.widget_on_accent_bg
             }
 
             views.setTextViewText(slot.badge, badgeText)
@@ -149,7 +118,7 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
             views.setTextColor(slot.badge, ContextCompat.getColor(context, fgRes))
             views.setTextViewText(slot.subject, item.subject)
 
-            val datePart = item.localDate()?.format(dateFmt) ?: item.dateIso
+            val datePart = WidgetDataLoader.formatShortDate(item.localDate(), item.dateIso, isPl)
             val meta = buildString {
                 append(item.type.labelPl)
                 append(" • ")
