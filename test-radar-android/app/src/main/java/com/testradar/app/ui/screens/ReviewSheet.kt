@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -31,6 +35,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,8 +50,12 @@ import com.testradar.app.data.model.ParsedTestDraft
 import com.testradar.app.data.model.TestItem
 import com.testradar.app.data.model.TestType
 import com.testradar.app.data.parser.ParserEngine
+import com.testradar.app.data.parser.PolishDateParser
+import com.testradar.app.ui.components.CategoryIcons
 import com.testradar.app.ui.components.stackedItemShape
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,7 +117,7 @@ fun ReviewSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 440.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 itemsIndexed(drafts, key = { _, d -> d.id }) { index, draft ->
                     ReviewDraftCard(
@@ -127,7 +137,7 @@ fun ReviewSheet(
             ) {
                 FilledTonalButton(
                     onClick = onAddBlank,
-                    shape = RoundedCornerShape(999.dp),
+                    shape = CircleShape,
                     modifier = Modifier.height(50.dp)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -137,7 +147,7 @@ fun ReviewSheet(
 
                 Button(
                     onClick = onSaveAll,
-                    shape = RoundedCornerShape(999.dp),
+                    shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
@@ -159,6 +169,8 @@ private fun ReviewDraftCard(
     onDelete: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    var showDatePicker by remember { mutableStateOf(false) }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
@@ -175,29 +187,40 @@ private fun ReviewDraftCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (draft.matchesExistingId != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = cs.tertiaryContainer
-                    ) {
-                        Text(
-                            text = "Updates existing entry",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = cs.primaryContainer
-                    ) {
-                        Text(
-                            text = "New test",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = CategoryIcons.iconForSubject(draft.subject),
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    if (draft.matchesExistingId != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = cs.tertiaryContainer
+                        ) {
+                            Text(
+                                text = "Updates existing entry",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = CircleShape,
+                            color = cs.primaryContainer
+                        ) {
+                            Text(
+                                text = "New test",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -217,7 +240,7 @@ private fun ReviewDraftCard(
                     label = { Text("Subject") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1.25f)
+                    modifier = Modifier.weight(1.2f)
                 )
                 OutlinedTextField(
                     value = draft.dateIso,
@@ -225,8 +248,17 @@ private fun ReviewDraftCard(
                     label = { Text("Date") },
                     placeholder = { Text("YYYY-MM-DD") },
                     singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarToday,
+                                contentDescription = "Pick date",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.05f)
                 )
             }
 
@@ -240,6 +272,13 @@ private fun ReviewDraftCard(
                     FilterChip(
                         selected = draft.type == t,
                         onClick = { onChange(draft.copy(type = t)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = CategoryIcons.iconForTestType(t),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
                         label = { Text(t.labelPl, style = MaterialTheme.typography.labelMedium) }
                     )
                 }
@@ -255,23 +294,38 @@ private fun ReviewDraftCard(
             )
         }
     }
+
+    if (showDatePicker) {
+        NativeDatePickerDialog(
+            initialDateIso = draft.dateIso,
+            onPicked = { pickedIso ->
+                onChange(draft.copy(dateIso = pickedIso))
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditTestSheet(
     initialTest: TestItem?,
+    prefillDateIso: String? = null,
     onSave: (existingId: Long?, subject: String, type: TestType, dateRaw: String, topic: String, isStudied: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
-    val defaultDate = remember { LocalDate.now().plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE) }
+    val defaultDate = remember(prefillDateIso) {
+        prefillDateIso ?: LocalDate.now().plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE)
+    }
 
     var subject by remember(initialTest) { mutableStateOf(initialTest?.subject.orEmpty()) }
-    var dateRaw by remember(initialTest) { mutableStateOf(initialTest?.dateIso ?: defaultDate) }
+    var dateRaw by remember(initialTest, prefillDateIso) { mutableStateOf(initialTest?.dateIso ?: defaultDate) }
     var type by remember(initialTest) { mutableStateOf(initialTest?.type ?: TestType.SPRAWDZIAN) }
     var topic by remember(initialTest) { mutableStateOf(initialTest?.topic.orEmpty()) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -286,11 +340,22 @@ fun EditTestSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = if (initialTest == null) "Add Test Manually" else "Edit Test",
-                style = MaterialTheme.typography.headlineSmall,
-                color = cs.onSurface
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = CategoryIcons.iconForSubject(subject),
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(26.dp)
+                )
+                Text(
+                    text = if (initialTest == null) "Add Test Manually" else "Edit Test",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = cs.onSurface
+                )
+            }
 
             OutlinedTextField(
                 value = subject,
@@ -304,8 +369,16 @@ fun EditTestSheet(
             OutlinedTextField(
                 value = dateRaw,
                 onValueChange = { dateRaw = it },
-                label = { Text("Date (YYYY-MM-DD or DD.MM.YYYY)") },
+                label = { Text("Date (YYYY-MM-DD or tap calendar)") },
                 singleLine = true,
+                trailingIcon = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarToday,
+                            contentDescription = "Choose date"
+                        )
+                    }
+                },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -320,6 +393,13 @@ fun EditTestSheet(
                     FilterChip(
                         selected = type == t,
                         onClick = { type = t },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = CategoryIcons.iconForTestType(t),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
                         label = { Text(t.labelPl) }
                     )
                 }
@@ -347,7 +427,7 @@ fun EditTestSheet(
                         initialTest?.isStudied ?: false
                     )
                 },
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -355,5 +435,58 @@ fun EditTestSheet(
                 Text(if (initialTest == null) "Add to Radar" else "Save Changes")
             }
         }
+    }
+
+    if (showDatePicker) {
+        NativeDatePickerDialog(
+            initialDateIso = dateRaw,
+            onPicked = { pickedIso ->
+                dateRaw = pickedIso
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NativeDatePickerDialog(
+    initialDateIso: String,
+    onPicked: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val initialMillis = remember(initialDateIso) {
+        val parsed = PolishDateParser.parseToIso(initialDateIso)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: LocalDate.now()
+        parsed.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val millis = pickerState.selectedDateMillis
+                    if (millis != null) {
+                        val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        onPicked(date.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                    } else {
+                        onDismiss()
+                    }
+                }
+            ) {
+                Text("Select")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    ) {
+        DatePicker(state = pickerState)
     }
 }

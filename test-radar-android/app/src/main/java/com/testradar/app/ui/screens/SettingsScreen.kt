@@ -26,16 +26,21 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
@@ -76,6 +82,7 @@ import com.testradar.app.ui.theme.ColorPalettes
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    totalTestsCount: Int,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetColorSeed: (ColorSeed) -> Unit,
     onSetApiKey: (String) -> Unit,
@@ -85,6 +92,8 @@ fun SettingsScreen(
     onToggleReminderOffset: (Int) -> Unit,
     onSetReminderTime: (Int, Int) -> Unit,
     onExportAllIcs: () -> Unit,
+    onClearPastTests: () -> Unit,
+    onClearAllTests: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -458,6 +467,113 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Group 4: Data & Cleanup
+        item(key = "cleanup_group") {
+            var showConfirmClear by remember { mutableStateOf(false) }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelSectionHeader("Data & cleanup")
+
+                Surface(
+                    shape = stackedItemShape(0, 2),
+                    color = cs.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            PixelRowHeader(
+                                icon = Icons.Rounded.History,
+                                title = "Clear past tests",
+                                subtitle = "Remove tests whose date has already passed"
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onClearPastTests()
+                            },
+                            enabled = totalTestsCount > 0,
+                            shape = CircleShape
+                        ) {
+                            Text("Clear")
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = stackedItemShape(1, 2),
+                    color = cs.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            PixelRowHeader(
+                                icon = Icons.Rounded.DeleteSweep,
+                                title = "Clear all tests",
+                                subtitle = if (totalTestsCount == 0) "No tests stored"
+                                else "$totalTestsCount test${if (totalTestsCount == 1) "" else "s"} on this device"
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showConfirmClear = true
+                            },
+                            enabled = totalTestsCount > 0,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cs.errorContainer,
+                                contentColor = cs.onErrorContainer
+                            )
+                        ) {
+                            Text("Clear all")
+                        }
+                    }
+                }
+            }
+
+            if (showConfirmClear) {
+                AlertDialog(
+                    onDismissRequest = { showConfirmClear = false },
+                    title = { Text("Clear all tests?") },
+                    text = {
+                        Text("This will delete all $totalTestsCount saved tests and cancel their scheduled reminders. Your API key and theme settings will stay untouched.")
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showConfirmClear = false
+                                onClearAllTests()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cs.error,
+                                contentColor = cs.onError
+                            )
+                        ) {
+                            Text("Clear all")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showConfirmClear = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
         }
     }

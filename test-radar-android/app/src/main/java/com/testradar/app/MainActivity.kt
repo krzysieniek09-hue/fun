@@ -21,8 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,10 +80,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(state.snackbarMessage) {
+            LaunchedEffect(state.snackbarMessage, state.canUndoDelete) {
                 val msg = state.snackbarMessage ?: return@LaunchedEffect
-                snackbarHostState.showSnackbar(msg)
-                viewModel.clearSnackbar()
+                val result = snackbarHostState.showSnackbar(
+                    message = msg,
+                    actionLabel = if (state.canUndoDelete) "Undo" else null,
+                    duration = if (state.canUndoDelete) SnackbarDuration.Long else SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed && state.canUndoDelete) {
+                    viewModel.undoLastDelete()
+                } else {
+                    viewModel.clearSnackbar()
+                }
             }
 
             val launchPicker = {
@@ -107,7 +117,8 @@ class MainActivity : ComponentActivity() {
                                     snackbarData = data,
                                     shape = RoundedCornerShape(18.dp),
                                     containerColor = MaterialTheme.colorScheme.inverseSurface,
-                                    contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                                    actionColor = MaterialTheme.colorScheme.inversePrimary
                                 )
                             }
                         }
@@ -125,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                     AppTab.SCHEDULE -> DashboardScreen(
                                         state = state,
                                         onSetViewMode = viewModel::setViewMode,
+                                        onSetSearchQuery = viewModel::setSearchQuery,
                                         onSelectSubject = viewModel::selectSubjectFilter,
                                         onToggleHideStudied = viewModel::toggleHideStudied,
                                         onToggleStudied = viewModel::toggleStudied,
@@ -132,11 +144,13 @@ class MainActivity : ComponentActivity() {
                                         onExportSingle = { item -> viewModel.exportSingleIcs(context, item) },
                                         onExportAll = { viewModel.exportAllUpcomingIcs(context) },
                                         onDeleteTest = viewModel::deleteTest,
+                                        onAddOnDate = viewModel::openAddModalForDate,
                                         onScanScreenshots = launchPicker,
                                         onLoadSampleTests = viewModel::seedSampleVulcanTests
                                     )
                                     AppTab.SETTINGS -> SettingsScreen(
                                         settings = state.settings,
+                                        totalTestsCount = state.tests.size,
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetColorSeed = viewModel::setColorSeed,
                                         onSetApiKey = viewModel::setGeminiApiKey,
@@ -153,7 +167,9 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onToggleReminderOffset = viewModel::toggleReminderOffset,
                                         onSetReminderTime = viewModel::setReminderTime,
-                                        onExportAllIcs = { viewModel.exportAllUpcomingIcs(context) }
+                                        onExportAllIcs = { viewModel.exportAllUpcomingIcs(context) },
+                                        onClearPastTests = viewModel::clearPastTests,
+                                        onClearAllTests = viewModel::clearAllTests
                                     )
                                 }
                             }
@@ -183,6 +199,7 @@ class MainActivity : ComponentActivity() {
                     if (state.showAddModal || state.editingTest != null) {
                         EditTestSheet(
                             initialTest = state.editingTest,
+                            prefillDateIso = state.prefillDateIso,
                             onSave = viewModel::saveTestItem,
                             onDismiss = viewModel::dismissEditModal
                         )

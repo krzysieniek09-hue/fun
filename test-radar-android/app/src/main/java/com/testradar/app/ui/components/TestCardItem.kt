@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
@@ -96,6 +95,9 @@ fun TestCardItem(
         else -> cs.primary
     }
 
+    val subjectIcon = CategoryIcons.iconForSubject(item.subject)
+    val typeIcon = CategoryIcons.iconForTestType(item.type)
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -130,27 +132,57 @@ fun TestCardItem(
                     val formattedDate = item.localDate()
                         ?.format(polishDateLabelFormatter)
                         ?: item.dateIso
-                    Text(
-                        text = "${item.type.labelPl.uppercase()} • $formattedDate",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = eyebrowTint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = typeIcon,
+                            contentDescription = item.type.labelPl,
+                            tint = eyebrowTint,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "${item.type.labelPl.uppercase()} • $formattedDate",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = eyebrowTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(3.dp))
 
-                    Text(
-                        text = item.subject,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = cs.onSurface,
-                        maxLines = if (expanded) 3 else 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (item.isStudied) TextDecoration.LineThrough else TextDecoration.None
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = cs.secondaryContainer,
+                            contentColor = cs.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = subjectIcon,
+                                    contentDescription = item.subject,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = item.subject,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = cs.onSurface,
+                            maxLines = if (expanded) 3 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (item.isStudied) TextDecoration.LineThrough else TextDecoration.None
+                        )
+                    }
 
                     if (item.topic.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = item.topic,
                             style = MaterialTheme.typography.bodyMedium,
@@ -163,7 +195,6 @@ fun TestCardItem(
 
                 Spacer(Modifier.width(10.dp))
 
-                // Tactile one-tap Pixel OS study check toggle
                 Surface(
                     modifier = Modifier
                         .size(40.dp)

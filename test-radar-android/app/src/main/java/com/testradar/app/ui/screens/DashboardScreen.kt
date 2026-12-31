@@ -1,7 +1,12 @@
 package com.testradar.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,19 +31,27 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -46,10 +59,14 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,8 +75,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.testradar.app.data.model.TestItem
+import com.testradar.app.data.parser.PolishDateParser
 import com.testradar.app.ui.ScheduleViewMode
 import com.testradar.app.ui.TestRadarUiState
+import com.testradar.app.ui.components.CategoryIcons
 import com.testradar.app.ui.components.CountdownBadge
 import com.testradar.app.ui.components.TestCardItem
 import com.testradar.app.ui.components.animateSafeCornerDpAsState
@@ -77,6 +96,7 @@ private val heroDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Loca
 fun DashboardScreen(
     state: TestRadarUiState,
     onSetViewMode: (ScheduleViewMode) -> Unit,
+    onSetSearchQuery: (String) -> Unit,
     onSelectSubject: (String?) -> Unit,
     onToggleHideStudied: () -> Unit,
     onToggleStudied: (TestItem) -> Unit,
@@ -84,6 +104,7 @@ fun DashboardScreen(
     onExportSingle: (TestItem) -> Unit,
     onExportAll: () -> Unit,
     onDeleteTest: (TestItem) -> Unit,
+    onAddOnDate: (LocalDate) -> Unit,
     onScanScreenshots: () -> Unit,
     onLoadSampleTests: () -> Unit,
     modifier: Modifier = Modifier
@@ -91,16 +112,25 @@ fun DashboardScreen(
     val today = remember { LocalDate.now() }
     val cs = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     val subjects = remember(state.tests) {
         state.tests.map { it.subject }.distinct().sorted()
     }
 
-    val filteredTests = remember(state.tests, state.selectedSubject, state.hideStudied) {
+    val normalizedQuery = remember(state.searchQuery) {
+        PolishDateParser.stripDiacritics(state.searchQuery).lowercase().trim()
+    }
+
+    val filteredTests = remember(state.tests, state.selectedSubject, state.hideStudied, normalizedQuery) {
         state.tests.filter { item ->
             val subjectOk = state.selectedSubject == null || item.subject == state.selectedSubject
             val studiedOk = !state.hideStudied || !item.isStudied
-            subjectOk && studiedOk
+            val queryOk = normalizedQuery.isEmpty() ||
+                PolishDateParser.stripDiacritics(item.subject).lowercase().contains(normalizedQuery) ||
+                PolishDateParser.stripDiacritics(item.topic).lowercase().contains(normalizedQuery) ||
+                PolishDateParser.stripDiacritics(item.type.labelPl).lowercase().contains(normalizedQuery)
+            subjectOk && studiedOk && queryOk
         }.sortedWith(compareBy<TestItem> { it.isStudied }.thenBy { it.dateIso }.thenBy { it.subject })
     }
 
@@ -122,52 +152,109 @@ fun DashboardScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Pixel OS Large Expressive Header
+        // Pixel OS Large Expressive Header + Search & Export buttons
         item(key = "header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "TestRadar",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = cs.onSurface
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    val dateStr = today.format(heroDateFormatter)
-                        .replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
-                    Text(
-                        text = dateStr,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurfaceVariant
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "TestRadar",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = cs.onSurface
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val dateStr = today.format(heroDateFormatter)
+                            .replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
+                        Text(
+                            text = dateStr,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.tests.isNotEmpty()) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (searchExpanded) {
+                                        onSetSearchQuery("")
+                                    }
+                                    searchExpanded = !searchExpanded
+                                },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.primaryContainer else cs.surfaceContainerHigh,
+                                    contentColor = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.onPrimaryContainer else cs.onSurface
+                                ),
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                    contentDescription = if (searchExpanded) "Close search" else "Search tests"
+                                )
+                            }
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onExportAll()
+                            },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = cs.surfaceContainerHigh,
+                                contentColor = cs.onSurface
+                            ),
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = "Export all upcoming to .ics"
+                            )
+                        }
+                    }
                 }
 
-                FilledTonalIconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onExportAll()
-                    },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = cs.surfaceContainerHigh,
-                        contentColor = cs.onSurface
-                    ),
-                    modifier = Modifier.size(48.dp)
+                AnimatedVisibility(
+                    visible = searchExpanded,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CalendarMonth,
-                        contentDescription = "Export all upcoming to .ics"
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = onSetSearchQuery,
+                        placeholder = { Text("Search subject, topic, or type...") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { onSetSearchQuery("") }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = cs.surfaceContainerHigh,
+                            unfocusedContainerColor = cs.surfaceContainerHigh,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
 
-        // Pixel OS Hero "Next Up" Card + Expressive Stats Row
-        if (nextUpTest != null) {
+        // Pixel OS Hero "Next Up" Card + Expressive Stats Row (hide when actively searching)
+        if (nextUpTest != null && normalizedQuery.isEmpty()) {
             item(key = "hero_next_up") {
                 NextUpHeroCard(
                     item = nextUpTest,
@@ -181,7 +268,7 @@ fun DashboardScreen(
             }
         }
 
-        if (totalCount > 0) {
+        if (totalCount > 0 && normalizedQuery.isEmpty()) {
             item(key = "stats_bento") {
                 QuickStatsBentoRow(
                     thisWeekCount = thisWeekCount,
@@ -191,7 +278,7 @@ fun DashboardScreen(
             }
         }
 
-        // Official Material 3 Expressive Connected Toggle Group (Timeline | Weekly)
+        // 3-Way Connected Material 3 Expressive Toggle Group (Timeline | Weekly | Month)
         item(key = "view_toggle") {
             ExpressiveViewModeToggle(
                 viewMode = state.viewMode,
@@ -202,7 +289,7 @@ fun DashboardScreen(
             )
         }
 
-        // Morphing Subject Filter Chips (crash-free clamped 20dp -> 10dp)
+        // Morphing Subject Filter Chips with Category Icons
         if (state.tests.isNotEmpty()) {
             item(key = "filters") {
                 Row(
@@ -233,6 +320,7 @@ fun DashboardScreen(
                         MorphingFilterChip(
                             label = subject,
                             selected = state.selectedSubject == subject,
+                            leadingIcon = CategoryIcons.iconForSubject(subject),
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectSubject(subject)
@@ -243,8 +331,8 @@ fun DashboardScreen(
             }
         }
 
-        // Main Content: Empty state, List View, or Weekly Calendar View
-        if (state.tests.isEmpty()) {
+        // Main Content: Empty state, Timeline, Weekly, or Monthly Calendar View
+        if (state.tests.isEmpty() && state.viewMode == ScheduleViewMode.LIST) {
             item(key = "empty") {
                 EmptyRadarCard(
                     onScanScreenshots = onScanScreenshots,
@@ -258,6 +346,17 @@ fun DashboardScreen(
                     label = "viewModeSwitcher"
                 ) { mode ->
                     when (mode) {
+                        ScheduleViewMode.MONTHLY -> {
+                            MonthlyCalendarView(
+                                tests = filteredTests,
+                                today = today,
+                                onToggleStudied = onToggleStudied,
+                                onEdit = onEditTest,
+                                onExportSingle = onExportSingle,
+                                onDelete = onDeleteTest,
+                                onAddOnDate = onAddOnDate
+                            )
+                        }
                         ScheduleViewMode.WEEKLY -> {
                             WeeklyCalendarView(
                                 tests = filteredTests,
@@ -295,6 +394,8 @@ private fun NextUpHeroCard(
 ) {
     val daysUntil = item.daysUntil(today)
     val (containerBg, containerFg) = urgencyContainerColors(daysUntil, isStudied = false)
+    val subjectIcon = CategoryIcons.iconForSubject(item.subject)
+    val typeIcon = CategoryIcons.iconForTestType(item.type)
 
     Surface(
         modifier = Modifier
@@ -321,21 +422,43 @@ private fun NextUpHeroCard(
             Spacer(Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "NEXT UP • ${item.type.labelPl.uppercase()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = containerFg.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = item.subject,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = containerFg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = typeIcon,
+                        contentDescription = null,
+                        tint = containerFg.copy(alpha = 0.85f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "NEXT UP • ${item.type.labelPl.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = containerFg.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = subjectIcon,
+                        contentDescription = null,
+                        tint = containerFg,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = item.subject,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = containerFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (item.topic.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -478,26 +601,42 @@ private fun ExpressiveViewModeToggle(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(8.dp))
-            Text("Timeline")
+            Spacer(Modifier.width(5.dp))
+            Text("List", maxLines = 1)
         }
 
         ToggleButton(
             checked = viewMode == ScheduleViewMode.WEEKLY,
             onCheckedChange = { if (it) onSelect(ScheduleViewMode.WEEKLY) },
             modifier = Modifier.weight(1f),
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             colors = ToggleButtonDefaults.tonalToggleButtonColors()
         ) {
             Icon(
                 imageVector = Icons.Rounded.CalendarViewWeek,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(8.dp))
-            Text("Weekly")
+            Spacer(Modifier.width(5.dp))
+            Text("Week", maxLines = 1)
+        }
+
+        ToggleButton(
+            checked = viewMode == ScheduleViewMode.MONTHLY,
+            onCheckedChange = { if (it) onSelect(ScheduleViewMode.MONTHLY) },
+            modifier = Modifier.weight(1f),
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            colors = ToggleButtonDefaults.tonalToggleButtonColors()
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CalendarMonth,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text("Month", maxLines = 1)
         }
     }
 }
@@ -528,40 +667,127 @@ private fun GroupedTimelineList(
         return
     }
 
-    val grouped = remember(tests) {
-        tests.groupBy { it.dateIso }.toList().sortedBy { it.first }
+    val (upcoming, past) = remember(tests, today) {
+        tests.partition { it.daysUntil(today) >= 0L }
+    }
+    var showPast by rememberSaveable { mutableStateOf(upcoming.isEmpty()) }
+
+    val groupedUpcoming = remember(upcoming) {
+        upcoming.groupBy { it.dateIso }.toList().sortedBy { it.first }
+    }
+    val groupedPast = remember(past) {
+        past.groupBy { it.dateIso }.toList().sortedByDescending { it.first }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        grouped.forEach { (dateIso, dayItems) ->
-            val date = runCatching { LocalDate.parse(dateIso) }.getOrNull()
-            val headerTitle = date?.format(headerDayFormatter)
-                ?.replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
-                ?: dateIso
+        groupedUpcoming.forEach { (dateIso, dayItems) ->
+            DayGroupBlock(
+                dateIso = dateIso,
+                dayItems = dayItems,
+                today = today,
+                onToggleStudied = onToggleStudied,
+                onEdit = onEdit,
+                onExportSingle = onExportSingle,
+                onDelete = onDelete
+            )
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = headerTitle,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    ),
-                    color = cs.primary,
-                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
-                )
-
-                dayItems.forEachIndexed { index, item ->
-                    TestCardItem(
-                        item = item,
-                        shape = stackedItemShape(index, dayItems.size),
-                        today = today,
-                        onToggleStudied = onToggleStudied,
-                        onEdit = onEdit,
-                        onExportSingle = onExportSingle,
-                        onDelete = onDelete
+        if (past.isNotEmpty()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { showPast = !showPast },
+                shape = RoundedCornerShape(20.dp),
+                color = cs.surfaceContainerLow
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Past tests (${past.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showPast) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (showPast) "Hide past tests" else "Show past tests",
+                        tint = cs.onSurfaceVariant
                     )
                 }
             }
+
+            AnimatedVisibility(visible = showPast) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    groupedPast.forEach { (dateIso, dayItems) ->
+                        DayGroupBlock(
+                            dateIso = dateIso,
+                            dayItems = dayItems,
+                            today = today,
+                            onToggleStudied = onToggleStudied,
+                            onEdit = onEdit,
+                            onExportSingle = onExportSingle,
+                            onDelete = onDelete
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayGroupBlock(
+    dateIso: String,
+    dayItems: List<TestItem>,
+    today: LocalDate,
+    onToggleStudied: (TestItem) -> Unit,
+    onEdit: (TestItem) -> Unit,
+    onExportSingle: (TestItem) -> Unit,
+    onDelete: (TestItem) -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val date = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+    val headerTitle = date?.format(headerDayFormatter)
+        ?.replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
+        ?: dateIso
+
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = headerTitle,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            ),
+            color = cs.primary,
+            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
+        )
+
+        dayItems.forEachIndexed { index, item ->
+            TestCardItem(
+                item = item,
+                shape = stackedItemShape(index, dayItems.size),
+                today = today,
+                onToggleStudied = onToggleStudied,
+                onEdit = onEdit,
+                onExportSingle = onExportSingle,
+                onDelete = onDelete
+            )
         }
     }
 }
@@ -585,7 +811,6 @@ private fun MorphingFilterChip(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "chipFg"
     )
-    // Safe clamped morph (19dp true pill -> 10dp squircle, NEVER 999dp)
     val corner by animateSafeCornerDpAsState(
         targetValue = if (selected) 10.dp else 19.dp,
         label = "chipCorner"

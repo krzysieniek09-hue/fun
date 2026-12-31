@@ -21,6 +21,7 @@ import com.testradar.app.data.parser.ScreenshotParserCoordinator
 import com.testradar.app.notifications.ReminderScheduler
 import com.testradar.app.ui.components.AppTab
 import com.testradar.app.util.IcsExporter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,8 @@ import java.time.format.DateTimeFormatter
 
 enum class ScheduleViewMode {
     LIST,
-    WEEKLY
+    WEEKLY,
+    MONTHLY
 }
 
 data class TestRadarUiState(
@@ -42,28 +44,34 @@ data class TestRadarUiState(
     val selectedTab: AppTab = AppTab.SCHEDULE,
     val viewMode: ScheduleViewMode = ScheduleViewMode.LIST,
     val selectedSubject: String? = null,
+    val searchQuery: String = "",
     val hideStudied: Boolean = false,
     val isParsing: Boolean = false,
     val parsingStatus: String = "",
     val reviewDrafts: List<ParsedTestDraft>? = null,
     val lastParserEngine: ParserEngine? = null,
     val editingTest: TestItem? = null,
+    val prefillDateIso: String? = null,
     val showAddModal: Boolean = false,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val canUndoDelete: Boolean = false
 )
 
 private data class LocalUiState(
     val selectedTab: AppTab = AppTab.SCHEDULE,
     val viewMode: ScheduleViewMode = ScheduleViewMode.LIST,
     val selectedSubject: String? = null,
+    val searchQuery: String = "",
     val hideStudied: Boolean = false,
     val isParsing: Boolean = false,
     val parsingStatus: String = "",
     val reviewDrafts: List<ParsedTestDraft>? = null,
     val lastParserEngine: ParserEngine? = null,
     val editingTest: TestItem? = null,
+    val prefillDateIso: String? = null,
     val showAddModal: Boolean = false,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val canUndoDelete: Boolean = false
 )
 
 class TestRadarViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,6 +82,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     private val coordinator = ScreenshotParserCoordinator(application)
 
     private val localState = MutableStateFlow(LocalUiState())
+    private var lastDeletedTest: TestItem? = null
 
     val uiState: StateFlow<TestRadarUiState> = combine(
         testRepo.observeTests(),
@@ -86,14 +95,17 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             selectedTab = local.selectedTab,
             viewMode = local.viewMode,
             selectedSubject = local.selectedSubject,
+            searchQuery = local.searchQuery,
             hideStudied = local.hideStudied,
             isParsing = local.isParsing,
             parsingStatus = local.parsingStatus,
             reviewDrafts = local.reviewDrafts,
             lastParserEngine = local.lastParserEngine,
             editingTest = local.editingTest,
+            prefillDateIso = local.prefillDateIso,
             showAddModal = local.showAddModal,
-            snackbarMessage = local.snackbarMessage
+            snackbarMessage = local.snackbarMessage,
+            canUndoDelete = local.canUndoDelete
         )
     }.stateIn(
         scope = viewModelScope,
@@ -102,8 +114,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     init {
-        // Keep native Android alarms synced off the main thread whenever tests or reminder settings change
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             combine(testRepo.observeTests(), settingsRepo.settings) { tests, settings ->
                 tests to settings
             }.collect { (tests, settings) ->
@@ -118,13 +129,15 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setViewMode(mode: ScheduleViewMode) = localState.update { it.copy(viewMode = mode) }
 
+    fun setSearchQuery(query: String) = localState.update { it.copy(searchQuery = query) }
+
     fun selectSubjectFilter(subject: String?) = localState.update {
         it.copy(selectedSubject = if (it.selectedSubject == subject) null else subject)
     }
 
     fun toggleHideStudied() = localState.update { it.copy(hideStudied = !it.hideStudied) }
 
-    fun clearSnackbar() = localState.update { it.copy(snackbarMessage = null) }
+    fun clearSnackbar() = localState.update { it.copy(snackbarMessage = null, canUndoDelete = false) }
 
     fun parseScreenshots(uris: List<Uri>) {
         if (uris.isEmpty()) return
@@ -157,21 +170,23 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                     localState.update {
                         it.copy(
                             isParsing = false,
-                            snackbarMessage = result.message
+                            snackbarMessage = result.message,
+                            canUndoDelete = false
                         )
                     }
                 }
                 is ParseResult.Success -> {
                     if (result.drafts.isEmpty()) {
                         val hint = if (result.engineUsed == ParserEngine.OFFLINE_OCR && currentSettings.geminiApiKey.isBlank()) {
-                            "No tests detected via Offline OCR. Try adding a free Gemini API key in Settings for higher accuracy."
+                            "No tests detected via Offline OCR. Add a free Gemini API key in Settings for higher accuracy."
                         } else {
                             "No upcoming tests found in the selected screenshot(s)."
                         }
                         localState.update {
                             it.copy(
                                 isParsing = false,
-                                snackbarMessage = hint
+                                snackbarMessage = hint,
+                                canUndoDelete = false
                             )
                         }
                     } else {
@@ -232,17 +247,32 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                 it.copy(
                     reviewDrafts = null,
                     snackbarMessage = if (count > 0) "Saved $count test${if (count == 1) "" else "s"} to your radar"
-                    else "No valid tests to save"
+                    else "No valid tests to save",
+                    canUndoDelete = false
                 )
             }
         }
     }
 
-    fun openAddModal() = localState.update { it.copy(showAddModal = true, editingTest = null) }
+    fun openAddModal() = localState.update {
+        it.copy(showAddModal = true, editingTest = null, prefillDateIso = null)
+    }
 
-    fun openEditModal(item: TestItem) = localState.update { it.copy(editingTest = item, showAddModal = false) }
+    fun openAddModalForDate(date: LocalDate) = localState.update {
+        it.copy(
+            showAddModal = true,
+            editingTest = null,
+            prefillDateIso = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        )
+    }
 
-    fun dismissEditModal() = localState.update { it.copy(editingTest = null, showAddModal = false) }
+    fun openEditModal(item: TestItem) = localState.update {
+        it.copy(editingTest = item, showAddModal = false, prefillDateIso = null)
+    }
+
+    fun dismissEditModal() = localState.update {
+        it.copy(editingTest = null, showAddModal = false, prefillDateIso = null)
+    }
 
     fun saveTestItem(
         existingId: Long?,
@@ -255,7 +285,12 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
         val cleanSubject = subject.trim()
         val isoDate = PolishDateParser.parseToIso(rawDate)
         if (cleanSubject.isBlank() || isoDate == null) {
-            localState.update { it.copy(snackbarMessage = "Enter a subject and valid date (YYYY-MM-DD or DD.MM.YYYY).") }
+            localState.update {
+                it.copy(
+                    snackbarMessage = "Enter a subject and valid date (YYYY-MM-DD or DD.MM.YYYY).",
+                    canUndoDelete = false
+                )
+            }
             return
         }
 
@@ -287,7 +322,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                 it.copy(
                     editingTest = null,
                     showAddModal = false,
-                    snackbarMessage = "Saved $cleanSubject"
+                    prefillDateIso = null,
+                    snackbarMessage = "Saved $cleanSubject",
+                    canUndoDelete = false
                 )
             }
         }
@@ -301,8 +338,58 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteTest(item: TestItem) {
         viewModelScope.launch {
+            lastDeletedTest = item
             testRepo.deleteTest(item.id)
-            localState.update { it.copy(snackbarMessage = "Removed ${item.subject}") }
+            localState.update {
+                it.copy(
+                    snackbarMessage = "Removed ${item.subject}",
+                    canUndoDelete = true
+                )
+            }
+        }
+    }
+
+    fun undoLastDelete() {
+        val toRestore = lastDeletedTest ?: return
+        lastDeletedTest = null
+        viewModelScope.launch {
+            testRepo.addManualTest(toRestore.copy(id = 0L))
+            localState.update {
+                it.copy(
+                    snackbarMessage = "Restored ${toRestore.subject}",
+                    canUndoDelete = false
+                )
+            }
+        }
+    }
+
+    fun clearPastTests() {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            val past = testRepo.getAllTests().filter { it.daysUntil(today) < 0L }
+            past.forEach { testRepo.deleteTest(it.id) }
+            localState.update {
+                it.copy(
+                    snackbarMessage = if (past.isEmpty()) "No past tests to clear"
+                    else "Cleared ${past.size} past test${if (past.size == 1) "" else "s"}",
+                    canUndoDelete = false
+                )
+            }
+        }
+    }
+
+    fun clearAllTests() {
+        viewModelScope.launch {
+            testRepo.deleteAll()
+            lastDeletedTest = null
+            localState.update {
+                it.copy(
+                    selectedSubject = null,
+                    searchQuery = "",
+                    snackbarMessage = "Cleared all tests from your radar",
+                    canUndoDelete = false
+                )
+            }
         }
     }
 
@@ -337,7 +424,12 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             )
             testRepo.saveDraftsWithDedupe(samples)
-            localState.update { it.copy(snackbarMessage = "Loaded 4 sample Vulcan tests") }
+            localState.update {
+                it.copy(
+                    snackbarMessage = "Loaded 4 sample Vulcan tests",
+                    canUndoDelete = false
+                )
+            }
         }
     }
 
@@ -349,7 +441,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             fileName = "testradar_${item.dateIso}.ics"
         )
         if (!ok) {
-            localState.update { it.copy(snackbarMessage = "Unable to export calendar file.") }
+            localState.update { it.copy(snackbarMessage = "Unable to export calendar file.", canUndoDelete = false) }
         }
     }
 
@@ -357,7 +449,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
         val today = LocalDate.now()
         val upcoming = uiState.value.tests.filter { it.daysUntil(today) >= 0L }
         if (upcoming.isEmpty()) {
-            localState.update { it.copy(snackbarMessage = "No upcoming tests to export.") }
+            localState.update { it.copy(snackbarMessage = "No upcoming tests to export.", canUndoDelete = false) }
             return
         }
         val ok = IcsExporter.shareIcs(
@@ -367,7 +459,7 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             fileName = "testradar_upcoming.ics"
         )
         if (!ok) {
-            localState.update { it.copy(snackbarMessage = "Unable to export calendar file.") }
+            localState.update { it.copy(snackbarMessage = "Unable to export calendar file.", canUndoDelete = false) }
         }
     }
 
