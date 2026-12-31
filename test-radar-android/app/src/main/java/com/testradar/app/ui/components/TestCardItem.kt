@@ -1,13 +1,22 @@
 package com.testradar.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +62,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.testradar.app.data.model.StudyCheckItem
 import com.testradar.app.data.model.StudyChecklistCodec
@@ -89,6 +101,8 @@ fun TestCardItem(
     val cs = MaterialTheme.colorScheme
     val s = appStrings()
     val haptics = LocalHapticFeedback.current
+    val cardInteraction = remember { MutableInteractionSource() }
+    val checkInteraction = remember { MutableInteractionSource() }
 
     val cardBg by animateColorAsState(
         targetValue = if (item.isStudied) cs.surfaceContainerLow else cs.surfaceContainer,
@@ -105,13 +119,34 @@ fun TestCardItem(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "checkFg"
     )
+    val studiedAlphaRaw by animateFloatAsState(
+        targetValue = if (item.isStudied) 0.62f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "studiedAlpha"
+    )
+    val studiedAlpha = ExpressiveMotion.clampUnitFloat(studiedAlphaRaw)
 
-    val eyebrowTint = when {
-        item.isStudied -> cs.onSurfaceVariant
-        daysUntil <= 2L -> cs.error
-        daysUntil in 3L..5L -> cs.tertiary
-        else -> cs.primary
-    }
+    val checkScale by animateFloatAsState(
+        targetValue = if (item.isStudied) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
+        label = "checkScale"
+    )
+    val checkRotation by animateFloatAsState(
+        targetValue = if (item.isStudied) 0f else -14f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "checkRotation"
+    )
+
+    val eyebrowTint by animateColorAsState(
+        targetValue = when {
+            item.isStudied -> cs.onSurfaceVariant
+            daysUntil <= 2L -> cs.error
+            daysUntil in 3L..5L -> cs.tertiary
+            else -> cs.primary
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "eyebrowTint"
+    )
 
     val subjectIcon = CategoryIcons.iconForSubject(item.subject)
     val typeIcon = CategoryIcons.iconForTestType(item.type)
@@ -119,9 +154,18 @@ fun TestCardItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .pressScale(cardInteraction, pressedScale = 0.985f)
             .clip(shape)
-            .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
-            .clickable { expanded = !expanded },
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.80f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = ripple()
+            ) { expanded = !expanded },
         shape = shape,
         color = cardBg
     ) {
@@ -145,7 +189,7 @@ fun TestCardItem(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .alpha(if (item.isStudied) 0.62f else 1f)
+                        .alpha(studiedAlpha)
                 ) {
                     val formattedDate = item.localDate()
                         ?.format(polishDateLabelFormatter)
@@ -236,8 +280,16 @@ fun TestCardItem(
                 Surface(
                     modifier = Modifier
                         .size(40.dp)
+                        .pressScale(checkInteraction, pressedScale = 0.84f)
+                        .graphicsLayer {
+                            scaleX = checkScale
+                            scaleY = checkScale
+                        }
                         .clip(CircleShape)
-                        .clickable {
+                        .clickable(
+                            interactionSource = checkInteraction,
+                            indication = ripple()
+                        ) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleStudied(item)
                         },
@@ -249,7 +301,9 @@ fun TestCardItem(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = if (item.isStudied) "Unmark studied" else "Mark studied",
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer { rotationZ = checkRotation }
                         )
                     }
                 }
@@ -257,8 +311,18 @@ fun TestCardItem(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+                enter = fadeIn(tween(200)) + expandVertically(
+                    animationSpec = spring<IntSize>(
+                        dampingRatio = 0.80f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
+                exit = fadeOut(tween(140)) + shrinkVertically(
+                    animationSpec = spring<IntSize>(
+                        dampingRatio = 0.88f,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
             ) {
                 Column {
                     Spacer(Modifier.height(14.dp))
@@ -267,7 +331,14 @@ fun TestCardItem(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = cs.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = 0.82f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
                     ) {
                         Column(
                             modifier = Modifier
@@ -330,6 +401,11 @@ fun TestCardItem(
                             }
 
                             checklist.forEach { check ->
+                                val itemTint by animateColorAsState(
+                                    targetValue = if (check.done) cs.primary else cs.onSurfaceVariant,
+                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    label = "subCheckTint"
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -344,12 +420,24 @@ fun TestCardItem(
                                         .padding(vertical = 4.dp, horizontal = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (check.done) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                        contentDescription = null,
-                                        tint = if (check.done) cs.primary else cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    AnimatedContent(
+                                        targetState = check.done,
+                                        transitionSpec = {
+                                            (scaleIn(
+                                                initialScale = 0.72f,
+                                                animationSpec = spring(0.55f, Spring.StiffnessMedium)
+                                            ) + fadeIn(tween(140))) togetherWith
+                                                (scaleOut(targetScale = 0.8f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                                        },
+                                        label = "subCheckbox"
+                                    ) { done ->
+                                        Icon(
+                                            imageVector = if (done) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                            contentDescription = null,
+                                            tint = itemTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = check.text,

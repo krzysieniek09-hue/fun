@@ -1,9 +1,23 @@
 package com.testradar.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +72,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -82,6 +98,7 @@ import com.testradar.app.data.model.AppSettings
 import com.testradar.app.data.model.ColorSeed
 import com.testradar.app.data.model.ThemeMode
 import com.testradar.app.ui.ApiKeyTestState
+import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.theme.ColorPalettes
 import com.testradar.app.ui.theme.appStrings
@@ -401,56 +418,66 @@ fun SettingsScreen(
                             }
                         }
 
-                        when (apiKeyTestState) {
-                            is ApiKeyTestState.Success -> {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        AnimatedContent(
+                            targetState = apiKeyTestState,
+                            transitionSpec = {
+                                (fadeIn(tween(200)) + expandVertically(
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                                )) togetherWith (fadeOut(tween(130)) + shrinkVertically())
+                            },
+                            label = "apiKeyTestBanner"
+                        ) { testState ->
+                            when (testState) {
+                                is ApiKeyTestState.Success -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = cs.primaryContainer,
+                                        contentColor = cs.onPrimaryContainer,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = apiKeyTestState.message,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = testState.message,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            is ApiKeyTestState.Error -> {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = cs.errorContainer,
-                                    contentColor = cs.onErrorContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                is ApiKeyTestState.Error -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = cs.errorContainer,
+                                        contentColor = cs.onErrorContainer,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ErrorOutline,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = apiKeyTestState.message,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ErrorOutline,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = testState.message,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
                                     }
                                 }
+                                else -> Spacer(Modifier.height(0.dp))
                             }
-                            else -> Unit
                         }
 
                         Row(
@@ -812,21 +839,36 @@ private fun PixelPaletteSwatch(
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     val previewScheme = remember(seed) { ColorPalettes.schemeFor(seed, darkTheme = true) }
     val topHalf: Color = if (seed == ColorSeed.DYNAMIC) cs.primary else previewScheme.primary
     val bottomLeft: Color = if (seed == ColorSeed.DYNAMIC) cs.secondaryContainer else previewScheme.secondaryContainer
     val bottomRight: Color = if (seed == ColorSeed.DYNAMIC) cs.tertiaryContainer else previewScheme.tertiaryContainer
+    val swatchScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "swatchScale"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .pressScale(interactionSource, pressedScale = 0.90f)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(54.dp)
+                .graphicsLayer {
+                    scaleX = swatchScale
+                    scaleY = swatchScale
+                }
                 .then(
                     if (selected) Modifier.border(2.5.dp, cs.primary, CircleShape)
                     else Modifier
@@ -842,7 +884,14 @@ private fun PixelPaletteSwatch(
                 drawRect(color = bottomLeft, topLeft = Offset(0f, halfH), size = Size(halfW, halfH))
                 drawRect(color = bottomRight, topLeft = Offset(halfW, halfH), size = Size(halfW, halfH))
             }
-            if (selected) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selected,
+                enter = scaleIn(
+                    initialScale = 0.45f,
+                    animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium)
+                ) + fadeIn(tween(140)),
+                exit = scaleOut(targetScale = 0.5f, animationSpec = tween(100)) + fadeOut(tween(100))
+            ) {
                 Surface(
                     shape = CircleShape,
                     color = cs.surface,

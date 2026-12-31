@@ -1,8 +1,13 @@
 package com.testradar.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,14 +42,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.testradar.app.data.model.TestItem
+import com.testradar.app.ui.components.ExpressiveMotion
 import com.testradar.app.ui.components.TestCardItem
 import com.testradar.app.ui.components.animateSafeCornerDpAsState
+import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
 import java.time.LocalDate
@@ -94,15 +103,7 @@ fun MonthlyCalendarView(
     var visibleMonth by remember { mutableStateOf(currentMonth) }
     var selectedDate by remember { mutableStateOf(today) }
 
-    val weeks = remember(visibleMonth) { MonthlyCalendarGrid.weeksFor(visibleMonth) }
     val testsByDate = remember(tests) { tests.groupBy { it.dateIso } }
-    val monthTestCount = remember(tests, visibleMonth) {
-        tests.count { item ->
-            val d = item.localDate() ?: return@count false
-            d.year == visibleMonth.year && d.month == visibleMonth.month
-        }
-    }
-    val selectedDayTests = testsByDate[selectedDate.toString()].orEmpty()
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
     val haptics = LocalHapticFeedback.current
@@ -123,6 +124,7 @@ fun MonthlyCalendarView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val prevInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -130,52 +132,70 @@ fun MonthlyCalendarView(
                             if (YearMonth.from(selectedDate) != visibleMonth) {
                                 selectedDate = visibleMonth.atDay(1)
                             }
-                        }
+                        },
+                        interactionSource = prevInteraction,
+                        modifier = Modifier.pressScale(prevInteraction, pressedScale = 0.88f)
                     ) {
                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous month")
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val title = visibleMonth.atDay(1)
-                            .format(monthTitleFormatter)
-                            .replaceFirstChar { it.titlecase(plLocale) }
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = cs.onSurface
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = if (monthTestCount == 0) s.clearMonth else s.testsCount(monthTestCount),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = cs.onSurfaceVariant
+                    AnimatedContent(
+                        targetState = visibleMonth,
+                        transitionSpec = {
+                            ExpressiveMotion.directionalHorizontalTransition(
+                                forward = targetState.isAfter(initialState),
+                                slideFraction = 4
                             )
-                            if (visibleMonth != currentMonth) {
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            visibleMonth = currentMonth
-                                            selectedDate = today
-                                        },
-                                    shape = CircleShape,
-                                    color = cs.secondaryContainer,
-                                    contentColor = cs.onSecondaryContainer
-                                ) {
-                                    Text(
-                                        text = s.today,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
+                        },
+                        label = "monthTitleTransition"
+                    ) { month ->
+                        val monthTestCount = tests.count { item ->
+                            val d = item.localDate() ?: return@count false
+                            d.year == month.year && d.month == month.month
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val title = month.atDay(1)
+                                .format(monthTitleFormatter)
+                                .replaceFirstChar { it.titlecase(plLocale) }
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = cs.onSurface
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (monthTestCount == 0) s.clearMonth else s.testsCount(monthTestCount),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = cs.onSurfaceVariant
+                                )
+                                if (month != currentMonth) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                visibleMonth = currentMonth
+                                                selectedDate = today
+                                            },
+                                        shape = CircleShape,
+                                        color = cs.secondaryContainer,
+                                        contentColor = cs.onSecondaryContainer
+                                    ) {
+                                        Text(
+                                            text = s.today,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
+                    val nextInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -183,7 +203,9 @@ fun MonthlyCalendarView(
                             if (YearMonth.from(selectedDate) != visibleMonth) {
                                 selectedDate = visibleMonth.atDay(1)
                             }
-                        }
+                        },
+                        interactionSource = nextInteraction,
+                        modifier = Modifier.pressScale(nextInteraction, pressedScale = 0.88f)
                     ) {
                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Next month")
                     }
@@ -209,90 +231,116 @@ fun MonthlyCalendarView(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Calendar rows
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    weeks.forEach { week ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            week.forEach { day ->
-                                if (day == null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                    )
-                                } else {
-                                    val dayTests = testsByDate[day.toString()].orEmpty()
-                                    val isSelected = day == selectedDate
-                                    val isToday = day == today
+                // Animated Monthly Calendar Grid
+                AnimatedContent(
+                    targetState = visibleMonth,
+                    transitionSpec = {
+                        ExpressiveMotion.directionalHorizontalTransition(
+                            forward = targetState.isAfter(initialState),
+                            slideFraction = 4
+                        )
+                    },
+                    label = "monthGridTransition"
+                ) { month ->
+                    val weeks = remember(month) { MonthlyCalendarGrid.weeksFor(month) }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        weeks.forEach { week ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                week.forEach { day ->
+                                    if (day == null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                        )
+                                    } else {
+                                        val dayTests = testsByDate[day.toString()].orEmpty()
+                                        val isSelected = day == selectedDate
+                                        val isToday = day == today
+                                        val cellInteraction = remember(day) { MutableInteractionSource() }
 
-                                    val bg by animateColorAsState(
-                                        targetValue = when {
-                                            isSelected -> cs.primary
-                                            isToday -> cs.primaryContainer
-                                            dayTests.isNotEmpty() -> cs.surfaceContainerHigh
-                                            else -> Color.Transparent
-                                        },
-                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                        label = "monthDayBg"
-                                    )
-                                    val fg by animateColorAsState(
-                                        targetValue = when {
-                                            isSelected -> cs.onPrimary
-                                            isToday -> cs.onPrimaryContainer
-                                            else -> cs.onSurface
-                                        },
-                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                        label = "monthDayFg"
-                                    )
-                                    val radius by animateSafeCornerDpAsState(
-                                        targetValue = if (isSelected) 14.dp else 20.dp,
-                                        label = "monthDayRadius"
-                                    )
-
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(radius))
-                                            .clickable {
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                selectedDate = day
+                                        val bg by animateColorAsState(
+                                            targetValue = when {
+                                                isSelected -> cs.primary
+                                                isToday -> cs.primaryContainer
+                                                dayTests.isNotEmpty() -> cs.surfaceContainerHigh
+                                                else -> Color.Transparent
                                             },
-                                        shape = RoundedCornerShape(radius),
-                                        color = bg,
-                                        contentColor = fg
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                            label = "monthDayBg"
+                                        )
+                                        val fg by animateColorAsState(
+                                            targetValue = when {
+                                                isSelected -> cs.onPrimary
+                                                isToday -> cs.onPrimaryContainer
+                                                else -> cs.onSurface
+                                            },
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                            label = "monthDayFg"
+                                        )
+                                        val radius by animateSafeCornerDpAsState(
+                                            targetValue = if (isSelected) 14.dp else 20.dp,
+                                            label = "monthDayRadius"
+                                        )
+                                        val selectedScale by animateFloatAsState(
+                                            targetValue = if (isSelected) 1.05f else 1f,
+                                            animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+                                            label = "monthDayScale"
+                                        )
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .pressScale(cellInteraction, pressedScale = 0.90f)
+                                                .graphicsLayer {
+                                                    scaleX = selectedScale
+                                                    scaleY = selectedScale
+                                                }
+                                                .clip(RoundedCornerShape(radius))
+                                                .clickable(
+                                                    interactionSource = cellInteraction,
+                                                    indication = ripple()
+                                                ) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    selectedDate = day
+                                                },
+                                            shape = RoundedCornerShape(radius),
+                                            color = bg,
+                                            contentColor = fg
                                         ) {
-                                            Text(
-                                                text = day.dayOfMonth.toString(),
-                                                style = MaterialTheme.typography.labelLarge.copy(
-                                                    fontWeight = if (isSelected || isToday) FontWeight.ExtraBold else FontWeight.Medium,
-                                                    fontFeatureSettings = "tnum"
-                                                )
-                                            )
-                                            Spacer(Modifier.height(3.dp))
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                modifier = Modifier.height(6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
                                             ) {
-                                                dayTests.take(3).forEach { test ->
-                                                    val (dotColor, _) = urgencyContainerColors(
-                                                        daysUntil = test.daysUntil(today),
-                                                        isStudied = test.isStudied
+                                                Text(
+                                                    text = day.dayOfMonth.toString(),
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontWeight = if (isSelected || isToday) FontWeight.ExtraBold else FontWeight.Medium,
+                                                        fontFeatureSettings = "tnum"
                                                     )
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(5.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isSelected) cs.onPrimary else dotColor)
-                                                    )
+                                                )
+                                                Spacer(Modifier.height(3.dp))
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                    modifier = Modifier.height(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    dayTests.take(3).forEach { test ->
+                                                        val (dotColor, _) = urgencyContainerColors(
+                                                            daysUntil = test.daysUntil(today),
+                                                            isStudied = test.isStudied
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (isSelected) cs.onPrimary else dotColor)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -337,32 +385,39 @@ fun MonthlyCalendarView(
 
         Spacer(Modifier.height(8.dp))
 
-        if (selectedDayTests.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainerLow
-            ) {
-                Text(
-                    text = s.noTestsScheduledDay,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                selectedDayTests.forEachIndexed { index, item ->
-                    TestCardItem(
-                        item = item,
-                        shape = stackedItemShape(index, selectedDayTests.size),
-                        today = today,
-                        onToggleStudied = onToggleStudied,
-                        onUpdateChecklist = onUpdateChecklist,
-                        onEdit = onEdit,
-                        onExportSingle = onExportSingle,
-                        onDelete = onDelete
+        AnimatedContent(
+            targetState = selectedDate,
+            transitionSpec = { ExpressiveMotion.verticalCardSwapTransition() },
+            label = "monthlyAgendaSwap"
+        ) { date ->
+            val dayList = testsByDate[date.toString()].orEmpty()
+            if (dayList.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = cs.surfaceContainerLow
+                ) {
+                    Text(
+                        text = s.noTestsScheduledDay,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
                     )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    dayList.forEachIndexed { index, item ->
+                        TestCardItem(
+                            item = item,
+                            shape = stackedItemShape(index, dayList.size),
+                            today = today,
+                            onToggleStudied = onToggleStudied,
+                            onUpdateChecklist = onUpdateChecklist,
+                            onEdit = onEdit,
+                            onExportSingle = onExportSingle,
+                            onDelete = onDelete
+                        )
+                    }
                 }
             }
         }

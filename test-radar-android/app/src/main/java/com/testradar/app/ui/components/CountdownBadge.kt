@@ -1,9 +1,24 @@
 package com.testradar.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -92,6 +108,36 @@ fun CountdownBadge(
     )
     val shape = expressiveUrgencyShape(daysUntil = daysUntil, isStudied = isStudied, hero = hero)
 
+    // Subtle organic motion on the Hero scalloped shape while keeping countdown numerals rock-steady
+    val shapeRotation: Float
+    val shapePulse: Float
+    if (hero && !isStudied) {
+        val infinite = rememberInfiniteTransition(label = "heroBadgeInfinite")
+        val rot by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 36_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "heroBadgeRot"
+        )
+        val pulse by infinite.animateFloat(
+            initialValue = 1f,
+            targetValue = if (daysUntil <= 2L) 1.045f else 1.02f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (daysUntil <= 2L) 1400 else 2400),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "heroBadgePulse"
+        )
+        shapeRotation = rot
+        shapePulse = pulse
+    } else {
+        shapeRotation = 0f
+        shapePulse = 1f
+    }
+
     val s = com.testradar.app.ui.theme.appStrings()
     val (bigText, subText) = when {
         isStudied -> "" to s.badgeDone
@@ -101,26 +147,50 @@ fun CountdownBadge(
         else -> "${daysUntil}d" to s.badgeLeft
     }
 
-    Surface(
+    Box(
         modifier = modifier.size(size),
-        shape = shape,
-        color = bg,
-        contentColor = fg
+        contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        // Rotating expressive shape layer
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationZ = shapeRotation
+                    scaleX = shapePulse
+                    scaleY = shapePulse
+                },
+            shape = shape,
+            color = bg
+        ) {}
+
+        // Upright content with spring swap between countdown numeral & studied checkmark
+        AnimatedContent(
+            targetState = Triple(isStudied, bigText, subText),
+            transitionSpec = {
+                (scaleIn(
+                    initialScale = 0.72f,
+                    animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium)
+                ) + fadeIn(tween(180))) togetherWith
+                    (scaleOut(targetScale = 0.78f, animationSpec = tween(120)) + fadeOut(tween(120)))
+            },
+            label = "badgeInnerContent"
+        ) { (studied, big, sub) ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                if (isStudied) {
+                if (studied) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Studied",
+                        tint = fg,
                         modifier = Modifier.size(if (hero) 30.dp else 24.dp)
                     )
                 } else {
                     Text(
-                        text = bigText,
+                        text = big,
+                        color = fg,
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = if (hero) 26.sp else 20.sp,
@@ -131,7 +201,8 @@ fun CountdownBadge(
                     )
                 }
                 Text(
-                    text = subText,
+                    text = sub,
+                    color = fg,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = if (hero) 10.sp else 9.sp,

@@ -1,8 +1,17 @@
 package com.testradar.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,8 +46,8 @@ fun ParsingOverlay(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = tween(220)),
+        exit = fadeOut(animationSpec = tween(180)),
         modifier = modifier
     ) {
         val cs = MaterialTheme.colorScheme
@@ -57,7 +66,21 @@ fun ParsingOverlay(
                 shape = RoundedCornerShape(32.dp),
                 color = cs.surfaceContainerHigh,
                 tonalElevation = 6.dp,
-                modifier = Modifier.padding(horizontal = 28.dp)
+                modifier = Modifier
+                    .padding(horizontal = 28.dp)
+                    .animateEnterExit(
+                        enter = scaleIn(
+                            initialScale = 0.86f,
+                            animationSpec = spring(
+                                dampingRatio = 0.70f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + slideInVertically { it / 10 },
+                        exit = scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = tween(160)
+                        ) + slideOutVertically { it / 12 }
+                    )
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 28.dp),
@@ -65,7 +88,7 @@ fun ParsingOverlay(
                     verticalArrangement = Arrangement.Center
                 ) {
                     ContainedLoadingIndicator(
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(68.dp),
                         containerColor = cs.primaryContainer,
                         indicatorColor = cs.onPrimaryContainer
                     )
@@ -77,12 +100,21 @@ fun ParsingOverlay(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    AnimatedContent(
+                        targetState = statusText,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + slideInVertically { it / 3 }) togetherWith
+                                (fadeOut(tween(120)) + slideOutVertically { -it / 3 })
+                        },
+                        label = "parsingStatusText"
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     Spacer(Modifier.height(18.dp))
                     LinearWavyProgressIndicator(
                         color = cs.primary,

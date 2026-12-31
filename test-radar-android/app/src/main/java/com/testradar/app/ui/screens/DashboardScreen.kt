@@ -3,12 +3,28 @@ package com.testradar.app.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +50,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radar
@@ -56,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,11 +83,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.testradar.app.data.model.TestItem
@@ -80,8 +98,11 @@ import com.testradar.app.ui.ScheduleViewMode
 import com.testradar.app.ui.TestRadarUiState
 import com.testradar.app.ui.components.CategoryIcons
 import com.testradar.app.ui.components.CountdownBadge
+import com.testradar.app.ui.components.ExpressiveMotion
+import com.testradar.app.ui.components.RollingNumberText
 import com.testradar.app.ui.components.TestCardItem
 import com.testradar.app.ui.components.animateSafeCornerDpAsState
+import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
 import java.time.LocalDate
@@ -182,6 +203,17 @@ fun DashboardScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (state.tests.isNotEmpty()) {
+                            val searchBtnInteraction = remember { MutableInteractionSource() }
+                            val searchContainerBg by animateColorAsState(
+                                targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.primaryContainer else cs.surfaceContainerHigh,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "searchBtnBg"
+                            )
+                            val searchContainerFg by animateColorAsState(
+                                targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.onPrimaryContainer else cs.onSurface,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "searchBtnFg"
+                            )
                             FilledTonalIconButton(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -190,29 +222,45 @@ fun DashboardScreen(
                                     }
                                     searchExpanded = !searchExpanded
                                 },
+                                interactionSource = searchBtnInteraction,
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.primaryContainer else cs.surfaceContainerHigh,
-                                    contentColor = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.onPrimaryContainer else cs.onSurface
+                                    containerColor = searchContainerBg,
+                                    contentColor = searchContainerFg
                                 ),
-                                modifier = Modifier.size(46.dp)
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .pressScale(searchBtnInteraction, pressedScale = 0.90f)
                             ) {
-                                Icon(
-                                    imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = if (searchExpanded) "Close search" else "Search tests"
-                                )
+                                AnimatedContent(
+                                    targetState = searchExpanded,
+                                    transitionSpec = {
+                                        (scaleIn(initialScale = 0.7f, animationSpec = spring(0.6f, Spring.StiffnessMedium)) + fadeIn(tween(150))) togetherWith
+                                            (scaleOut(targetScale = 0.75f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                                    },
+                                    label = "searchIconSwap"
+                                ) { isOpen ->
+                                    Icon(
+                                        imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                                        contentDescription = if (isOpen) "Close search" else "Search tests"
+                                    )
+                                }
                             }
                         }
 
+                        val exportBtnInteraction = remember { MutableInteractionSource() }
                         FilledTonalIconButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onExportAll()
                             },
+                            interactionSource = exportBtnInteraction,
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = cs.surfaceContainerHigh,
                                 contentColor = cs.onSurface
                             ),
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier
+                                .size(46.dp)
+                                .pressScale(exportBtnInteraction, pressedScale = 0.90f)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
@@ -224,8 +272,12 @@ fun DashboardScreen(
 
                 AnimatedVisibility(
                     visible = searchExpanded,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                    enter = fadeIn(tween(180)) + expandVertically(
+                        animationSpec = spring<IntSize>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                    ),
+                    exit = fadeOut(tween(140)) + shrinkVertically(
+                        animationSpec = spring<IntSize>(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                    )
                 ) {
                     OutlinedTextField(
                         value = state.searchQuery,
@@ -255,18 +307,35 @@ fun DashboardScreen(
             }
         }
 
-        // Pixel OS Hero "Next Up" Card + Expressive Stats Row (hide when actively searching)
-        if (nextUpTest != null && normalizedQuery.isEmpty()) {
-            item(key = "hero_next_up") {
-                NextUpHeroCard(
-                    item = nextUpTest,
-                    today = today,
-                    onMarkStudied = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleStudied(nextUpTest)
-                    },
-                    onClick = { onEditTest(nextUpTest) }
+        // Pixel OS Hero "Next Up" Card (glides smoothly to the next test when studied)
+        item(key = "hero_next_up") {
+            AnimatedVisibility(
+                visible = nextUpTest != null && normalizedQuery.isEmpty(),
+                enter = fadeIn(tween(220)) + expandVertically(
+                    animationSpec = spring<IntSize>(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+                ),
+                exit = fadeOut(tween(160)) + shrinkVertically(
+                    animationSpec = spring<IntSize>(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
                 )
+            ) {
+                AnimatedContent(
+                    targetState = nextUpTest,
+                    contentKey = { it?.id },
+                    transitionSpec = { ExpressiveMotion.verticalCardSwapTransition() },
+                    label = "heroNextUpSwap"
+                ) { heroItem ->
+                    if (heroItem != null) {
+                        NextUpHeroCard(
+                            item = heroItem,
+                            today = today,
+                            onMarkStudied = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleStudied(heroItem)
+                            },
+                            onClick = { onEditTest(heroItem) }
+                        )
+                    }
+                }
             }
         }
 
@@ -345,6 +414,12 @@ fun DashboardScreen(
             item(key = "content_switcher") {
                 AnimatedContent(
                     targetState = state.viewMode,
+                    transitionSpec = {
+                        ExpressiveMotion.directionalHorizontalTransition(
+                            forward = targetState.ordinal > initialState.ordinal,
+                            slideFraction = 5
+                        )
+                    },
                     label = "viewModeSwitcher"
                 ) { mode ->
                     when (mode) {
@@ -399,15 +474,32 @@ private fun NextUpHeroCard(
 ) {
     val s = com.testradar.app.ui.theme.appStrings()
     val daysUntil = item.daysUntil(today)
-    val (containerBg, containerFg) = urgencyContainerColors(daysUntil, isStudied = false)
+    val (targetBg, targetFg) = urgencyContainerColors(daysUntil, isStudied = false)
+    val containerBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "heroBg"
+    )
+    val containerFg by animateColorAsState(
+        targetValue = targetFg,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "heroFg"
+    )
     val subjectIcon = CategoryIcons.iconForSubject(item.subject)
     val typeIcon = CategoryIcons.iconForTestType(item.type)
+    val cardInteraction = remember { MutableInteractionSource() }
+    val pillInteraction = remember { MutableInteractionSource() }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale(cardInteraction, pressedScale = 0.975f)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = ripple(),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(28.dp),
         color = containerBg,
         contentColor = containerFg
@@ -478,8 +570,13 @@ private fun NextUpHeroCard(
                 Spacer(Modifier.height(10.dp))
                 Surface(
                     modifier = Modifier
+                        .pressScale(pillInteraction, pressedScale = 0.92f)
                         .clip(CircleShape)
-                        .clickable(onClick = onMarkStudied),
+                        .clickable(
+                            interactionSource = pillInteraction,
+                            indication = ripple(),
+                            onClick = onMarkStudied
+                        ),
                     shape = CircleShape,
                     color = containerFg.copy(alpha = 0.14f),
                     contentColor = containerFg
@@ -514,7 +611,16 @@ private fun QuickStatsBentoRow(
 ) {
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
-    val progress = if (totalCount > 0) studiedCount.toFloat() / totalCount.toFloat() else 0f
+    val targetProgress = if (totalCount > 0) studiedCount.toFloat() / totalCount.toFloat() else 0f
+    val animatedProgressRaw by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "readyProgress"
+    )
+    val animatedProgress = ExpressiveMotion.clampUnitFloat(animatedProgressRaw)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -532,8 +638,8 @@ private fun QuickStatsBentoRow(
                     color = cs.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "$thisWeekCount",
+                RollingNumberText(
+                    count = thisWeekCount,
                     style = MaterialTheme.typography.displaySmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                         fontFeatureSettings = "tnum"
@@ -564,15 +670,16 @@ private fun QuickStatsBentoRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant
                     )
-                    Text(
-                        text = "$studiedCount / $totalCount",
+                    RollingNumberText(
+                        count = studiedCount,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        color = cs.primary
+                        color = cs.primary,
+                        format = { done -> "$done / $totalCount" }
                     )
                 }
                 Spacer(Modifier.height(10.dp))
                 LinearWavyProgressIndicator(
-                    progress = { progress },
+                    progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth(),
                     color = cs.primary,
                     trackColor = cs.surfaceContainerHighest
@@ -681,6 +788,11 @@ private fun GroupedTimelineList(
         tests.partition { it.daysUntil(today) >= 0L }
     }
     var showPast by rememberSaveable { mutableStateOf(upcoming.isEmpty()) }
+    val pastChevronRotation by animateFloatAsState(
+        targetValue = if (showPast) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMedium),
+        label = "pastChevronRot"
+    )
 
     val groupedUpcoming = remember(upcoming) {
         upcoming.groupBy { it.dateIso }.toList().sortedBy { it.first }
@@ -689,7 +801,12 @@ private fun GroupedTimelineList(
         past.groupBy { it.dateIso }.toList().sortedByDescending { it.first }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+        )
+    ) {
         groupedUpcoming.forEach { (dateIso, dayItems) ->
             DayGroupBlock(
                 dateIso = dateIso,
@@ -704,11 +821,16 @@ private fun GroupedTimelineList(
         }
 
         if (past.isNotEmpty()) {
+            val pastInteraction = remember { MutableInteractionSource() }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pressScale(pastInteraction, pressedScale = 0.98f)
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable { showPast = !showPast },
+                    .clickable(
+                        interactionSource = pastInteraction,
+                        indication = ripple()
+                    ) { showPast = !showPast },
                 shape = RoundedCornerShape(20.dp),
                 color = cs.surfaceContainerLow
             ) {
@@ -736,14 +858,23 @@ private fun GroupedTimelineList(
                         )
                     }
                     Icon(
-                        imageVector = if (showPast) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = Icons.Rounded.ExpandMore,
                         contentDescription = null,
-                        tint = cs.onSurfaceVariant
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = pastChevronRotation }
                     )
                 }
             }
 
-            AnimatedVisibility(visible = showPast) {
+            AnimatedVisibility(
+                visible = showPast,
+                enter = fadeIn(tween(200)) + expandVertically(
+                    animationSpec = spring<IntSize>(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+                ),
+                exit = fadeOut(tween(140)) + shrinkVertically(
+                    animationSpec = spring<IntSize>(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                )
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     groupedPast.forEach { (dateIso, dayItems) ->
                         DayGroupBlock(
@@ -780,7 +911,12 @@ private fun DayGroupBlock(
         ?.replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
         ?: dateIso
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+        )
+    ) {
         Text(
             text = headerTitle,
             style = MaterialTheme.typography.labelLarge.copy(
@@ -815,6 +951,7 @@ private fun MorphingFilterChip(
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
         targetValue = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
@@ -833,8 +970,14 @@ private fun MorphingFilterChip(
     Surface(
         modifier = Modifier
             .height(38.dp)
+            .pressScale(interactionSource, pressedScale = 0.93f)
             .clip(RoundedCornerShape(corner))
-            .clickable(onClick = onClick),
+            .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(corner),
         color = bg,
         contentColor = fg
@@ -846,8 +989,14 @@ private fun MorphingFilterChip(
         ) {
             if (leadingIcon != null) {
                 Icon(imageVector = leadingIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-            } else if (selected) {
-                Icon(imageVector = Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            } else {
+                AnimatedVisibility(
+                    visible = selected,
+                    enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.6f, animationSpec = spring(0.55f, Spring.StiffnessMedium)) + expandHorizontally(),
+                    exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.6f) + shrinkHorizontally()
+                ) {
+                    Icon(imageVector = Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
             }
             Text(text = label, style = MaterialTheme.typography.labelLarge)
         }
@@ -862,6 +1011,26 @@ private fun EmptyRadarCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
+    val infinite = rememberInfiniteTransition(label = "emptyRadarBurst")
+    val burstRotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "emptyBurstRot"
+    )
+    val burstPulse by infinite.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emptyBurstPulse"
+    )
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
@@ -873,19 +1042,27 @@ private fun EmptyRadarCard(
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = MaterialShapes.SoftBurst.toShape(),
-                color = cs.primaryContainer,
-                contentColor = cs.onPrimaryContainer,
-                modifier = Modifier.size(84.dp)
+            Box(
+                modifier = Modifier.size(86.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Radar,
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
+                Surface(
+                    shape = MaterialShapes.SoftBurst.toShape(),
+                    color = cs.primaryContainer,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            rotationZ = burstRotation
+                            scaleX = burstPulse
+                            scaleY = burstPulse
+                        }
+                ) {}
+                Icon(
+                    imageVector = Icons.Rounded.Radar,
+                    contentDescription = null,
+                    tint = cs.onPrimaryContainer,
+                    modifier = Modifier.size(40.dp)
+                )
             }
 
             Spacer(Modifier.height(20.dp))

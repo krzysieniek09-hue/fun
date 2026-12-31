@@ -13,7 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -153,9 +153,15 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .padding(innerPadding)
                         ) {
-                            Crossfade(
+                            AnimatedContent(
                                 targetState = state.selectedTab,
-                                label = "tabCrossfade"
+                                transitionSpec = {
+                                    com.testradar.app.ui.components.ExpressiveMotion.directionalHorizontalTransition(
+                                        forward = targetState.ordinal > initialState.ordinal,
+                                        slideFraction = 7
+                                    )
+                                },
+                                label = "tabTransition"
                             ) { tab ->
                                 when (tab) {
                                     AppTab.SCHEDULE -> DashboardScreen(
