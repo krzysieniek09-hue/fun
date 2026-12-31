@@ -4,15 +4,25 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
+    android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="15dp">
 
+    <!-- Header: Google Calendar / Tasks style -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
+        android:paddingBottom="10dp">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="7dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_stat_radar"
+            android:tint="@color/widget_accent" />
 
         <TextView
             android:id="@+id/widget_title"
@@ -20,11 +30,11 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="TestRadar"
             android:textColor="@color/widget_on_surface"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/widget_count"
@@ -32,20 +42,20 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:background="@drawable/widget_pill_bg"
-            android:paddingHorizontal="9dp"
-            android:paddingVertical="3dp"
+            android:fontFamily="sans-serif-medium"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
             android:text="3/5 ✓"
             android:textColor="@color/widget_pill_fg"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textSize="11sp" />
 
         <ImageView
             android:id="@+id/widget_scan_btn"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/widget_scan_btn_bg"
             android:contentDescription="@string/shortcut_scan_short"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_widget_scan" />
     </LinearLayout>
 
@@ -54,23 +64,24 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:text="Your radar is clear — tap to scan"
         android:textColor="@color/widget_on_surface_variant"
         android:textSize="13sp"
         android:visibility="gone" />
 
-    <!-- Row 1 -->
+    <!-- Stacked Pixel OS Row 1 -->
     <LinearLayout
         android:id="@+id/widget_row_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/widget_row_bg"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/widget_row_top"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="7dp"
+        android:paddingHorizontal="11dp"
+        android:paddingVertical="8dp"
         android:visibility="visible">
 
         <TextView
@@ -78,6 +89,7 @@
             android:layout_width="46dp"
             android:layout_height="28dp"
             android:background="@drawable/widget_badge_urgent"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="1d"
             android:textColor="@color/widget_urgent_fg"
@@ -96,17 +108,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="Matematyka"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/widget_meta_1"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:text="Sprawdzian • 14 sty"
                 android:textColor="@color/widget_on_surface_variant"
@@ -114,17 +127,17 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Row 2 -->
+    <!-- Stacked Pixel OS Row 2 -->
     <LinearLayout
         android:id="@+id/widget_row_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/widget_row_bg"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/widget_row_bottom"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="7dp"
+        android:paddingHorizontal="11dp"
+        android:paddingVertical="8dp"
         android:visibility="visible">
 
         <TextView
@@ -132,6 +145,7 @@
             android:layout_width="46dp"
             android:layout_height="28dp"
             android:background="@drawable/widget_badge_soon"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="3d"
             android:textColor="@color/widget_soon_fg"
@@ -150,17 +164,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="Fizyka"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/widget_meta_2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:text="Kartkówka • 16 sty"
                 android:textColor="@color/widget_on_surface_variant"
@@ -168,16 +183,16 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Row 3 -->
+    <!-- Stacked Pixel OS Row 3 -->
     <LinearLayout
         android:id="@+id/widget_row_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/widget_row_bg"
+        android:background="@drawable/widget_row_bottom"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="7dp"
+        android:paddingHorizontal="11dp"
+        android:paddingVertical="8dp"
         android:visibility="gone">
 
         <TextView
@@ -185,6 +200,7 @@
             android:layout_width="46dp"
             android:layout_height="28dp"
             android:background="@drawable/widget_badge_normal"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:textColor="@color/widget_on_accent_bg"
             android:textSize="11sp"
@@ -202,16 +218,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/widget_meta_3"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface_variant"
                 android:textSize="11sp" />

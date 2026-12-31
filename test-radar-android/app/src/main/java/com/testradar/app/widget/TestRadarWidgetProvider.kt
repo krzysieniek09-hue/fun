@@ -49,6 +49,15 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
             WidgetUpdater.refreshAll(context)
         }
 
+        private fun stackedRowBackground(index: Int, visibleCount: Int): Int {
+            if (visibleCount <= 1) return R.drawable.widget_row_bg
+            return when (index) {
+                0 -> R.drawable.widget_row_top
+                visibleCount - 1 -> R.drawable.widget_row_bottom
+                else -> R.drawable.widget_row_middle
+            }
+        }
+
         fun renderWidgets(
             context: Context,
             manager: AppWidgetManager,
@@ -59,6 +68,7 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
             val scanPi = WidgetDataLoader.quickScanPendingIntent(context, requestCode = 1)
             val snapshot = loaded.snapshot
             val upcoming = snapshot.upcomingUnstudied
+            val visibleCount = minOf(upcoming.size, rowSlots.size)
             val isPl = loaded.isPolish
             val today = loaded.today
 
@@ -72,7 +82,7 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
                     WidgetStatsCalculator.formatCompletedPill(snapshot)
                 )
 
-                if (upcoming.isEmpty()) {
+                if (visibleCount == 0) {
                     views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
                     views.setTextViewText(
                         R.id.widget_empty,
@@ -88,6 +98,11 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
                             views.setViewVisibility(slot.row, View.GONE)
                         } else {
                             views.setViewVisibility(slot.row, View.VISIBLE)
+                            views.setInt(
+                                slot.row,
+                                "setBackgroundResource",
+                                stackedRowBackground(index, visibleCount)
+                            )
                             bindRow(context, views, slot, item, today, isPl)
                         }
                     }

@@ -11,8 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * 4x2 / 4x1 Pixel OS Material You widget focused on how many tests & checklist items
- * the student has completed, with a progress bar and single next-up preview pill.
+ * 4x2 / 4x1 Pixel OS Material You widget styled after Android's Media Player widget:
+ * displays completed counts, an animated 6-frame squiggly progress line with vertical pill thumb,
+ * and a bottom tonal card for the closest upcoming test.
  */
 class StudyProgressWidgetProvider : AppWidgetProvider() {
 
@@ -33,6 +34,15 @@ class StudyProgressWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private val frameIds = intArrayOf(
+            R.id.widget_squiggly_frame_0,
+            R.id.widget_squiggly_frame_1,
+            R.id.widget_squiggly_frame_2,
+            R.id.widget_squiggly_frame_3,
+            R.id.widget_squiggly_frame_4,
+            R.id.widget_squiggly_frame_5
+        )
+
         fun renderWidgets(
             context: Context,
             manager: AppWidgetManager,
@@ -43,6 +53,19 @@ class StudyProgressWidgetProvider : AppWidgetProvider() {
             val scanPi = WidgetDataLoader.quickScanPendingIntent(context, requestCode = 202)
             val snapshot = loaded.snapshot
             val isPl = loaded.isPolish
+
+            val activeColor = ContextCompat.getColor(context, R.color.widget_progress_fill)
+            val trackColor = ContextCompat.getColor(context, R.color.widget_progress_track)
+
+            // Pre-render 6 seamless phase-shifted Pixel Media Player squiggle frames once per update
+            val waveFrames = Array(frameIds.size) { idx ->
+                SquigglyProgressRenderer.renderFrame(
+                    progressPercent = snapshot.progressPercent,
+                    frameIndex = idx,
+                    activeColor = activeColor,
+                    trackColor = trackColor
+                )
+            }
 
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_study_progress)
@@ -65,7 +88,10 @@ class StudyProgressWidgetProvider : AppWidgetProvider() {
                     R.id.widget_progress_subtitle,
                     WidgetStatsCalculator.formatProgressSubtitle(snapshot, isPl)
                 )
-                views.setProgressBar(R.id.widget_progress_bar, 100, snapshot.progressPercent, false)
+
+                for (i in frameIds.indices) {
+                    views.setImageViewBitmap(frameIds[i], waveFrames[i])
+                }
 
                 val next = snapshot.nextUp
                 if (next == null) {
