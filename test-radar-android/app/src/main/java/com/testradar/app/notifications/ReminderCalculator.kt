@@ -51,11 +51,12 @@ object ReminderCalculator {
     fun computeNextMorningBriefingMillis(
         hour: Int,
         minute: Int,
-        now: ZonedDateTime = ZonedDateTime.now()
+        now: ZonedDateTime = ZonedDateTime.now(),
+        forceTomorrow: Boolean = false
     ): Long {
         val targetTime = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
         val todayTrigger = ZonedDateTime.of(now.toLocalDate(), targetTime, now.zone)
-        val next = if (todayTrigger.isAfter(now)) todayTrigger else todayTrigger.plusDays(1)
+        val next = if (!forceTomorrow && todayTrigger.isAfter(now)) todayTrigger else todayTrigger.plusDays(1)
         return next.toInstant().toEpochMilli()
     }
 

@@ -306,8 +306,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             val result = runCatching {
                 val tests = testRepo.getAllTests()
                 val json = com.testradar.app.util.ScheduleBackupCodec.encode(tests)
-                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { out ->
                     out.write(json.toByteArray(Charsets.UTF_8))
+                    out.flush()
                 } ?: error("Cannot open output stream")
                 tests.size
             }
@@ -330,8 +331,18 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             val isPl = isPolish()
             val result = runCatching {
                 val raw = getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
-                    val bytes = input.readNBytes(2_000_000) // 2 MB cap
-                    String(bytes, Charsets.UTF_8)
+                    val maxBytes = 2_000_000
+                    val buffer = ByteArray(8_192)
+                    val out = java.io.ByteArrayOutputStream()
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > maxBytes) error("Backup file exceeds 2 MB limit")
+                        out.write(buffer, 0, read)
+                    }
+                    out.toString(Charsets.UTF_8.name())
                 } ?: error("Cannot read backup file")
                 val decoded = com.testradar.app.util.ScheduleBackupCodec.decode(raw).getOrThrow()
                 testRepo.importBackupTests(decoded)

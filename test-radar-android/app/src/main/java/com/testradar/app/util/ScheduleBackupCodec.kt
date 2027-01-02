@@ -76,11 +76,17 @@ object ScheduleBackupCodec {
             return Result.failure(IllegalArgumentException("Empty backup file"))
         }
         return runCatching {
+            val root = json.parseToJsonElement(rawJson)
+            val rootObj = root as? kotlinx.serialization.json.JsonObject
+                ?: throw IllegalArgumentException("Backup root must be a JSON object")
+            if (rootObj["tests"] !is kotlinx.serialization.json.JsonArray) {
+                throw IllegalArgumentException("Missing 'tests' array in backup file")
+            }
             val payload = json.decodeFromString(TestRadarBackupPayload.serializer(), rawJson)
             payload.tests
                 .take(MAX_IMPORT_ITEMS)
                 .mapNotNull { entry ->
-                    val subject = entry.subject.trim()
+                    val subject = entry.subject.trim().take(120)
                     val dateIso = entry.dateIso.trim()
                     if (subject.isBlank() || runCatching { LocalDate.parse(dateIso) }.isFailure) {
                         return@mapNotNull null
@@ -92,16 +98,16 @@ object ScheduleBackupCodec {
                     val cleanChecklist = entry.checklist
                         .filter { it.text.isNotBlank() }
                         .take(30)
-                        .map { it.copy(text = it.text.trim()) }
+                        .map { it.copy(text = it.text.trim().take(200)) }
                     TestItem(
                         subject = subject,
                         type = type,
                         dateIso = dateIso,
-                        topic = entry.topic.trim(),
+                        topic = entry.topic.trim().take(500),
                         isStudied = entry.isStudied,
                         studiedAt = entry.studiedAt,
                         priority = priority,
-                        customReminderOffsetsCsv = entry.customReminderOffsetsCsv,
+                        customReminderOffsetsCsv = entry.customReminderOffsetsCsv?.trim()?.take(32),
                         checklistJson = StudyChecklistCodec.encode(cleanChecklist)
                     )
                 }

@@ -11,3 +11,7 @@
 -keepclassmembers class com.testradar.app.data.** {
     *** Companion;
 }
+-keep,includedescriptorclasses class com.testradar.app.util.**$$serializer { *; }
+-keepclassmembers class com.testradar.app.util.** {
+    *** Companion;
+}

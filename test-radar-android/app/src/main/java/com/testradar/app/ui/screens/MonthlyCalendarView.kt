@@ -421,16 +421,18 @@ fun MonthlyCalendarView(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     dayList.forEachIndexed { index, item ->
-                        TestCardItem(
-                            item = item,
-                            shape = stackedItemShape(index, dayList.size),
-                            today = today,
-                            onToggleStudied = onToggleStudied,
-                            onUpdateChecklist = onUpdateChecklist,
-                            onEdit = onEdit,
-                            onExportSingle = onExportSingle,
-                            onDelete = onDelete
-                        )
+                        androidx.compose.runtime.key(item.id) {
+                            TestCardItem(
+                                item = item,
+                                shape = stackedItemShape(index, dayList.size),
+                                today = today,
+                                onToggleStudied = onToggleStudied,
+                                onUpdateChecklist = onUpdateChecklist,
+                                onEdit = onEdit,
+                                onExportSingle = onExportSingle,
+                                onDelete = onDelete
+                            )
+                        }
                     }
                 }
             }

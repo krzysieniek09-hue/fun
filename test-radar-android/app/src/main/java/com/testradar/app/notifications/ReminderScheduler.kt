@@ -148,12 +148,13 @@ object ReminderScheduler {
             }
         }
 
+        val now = ZonedDateTime.now()
         if (!settings.remindersEnabled) {
             prefs.edit().putStringSet(KEY_CODES, emptySet()).apply()
+            syncMorningBriefing(context, settings, now)
             return
         }
 
-        val now = ZonedDateTime.now()
         val newCodes = mutableSetOf<String>()
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
@@ -208,7 +209,8 @@ object ReminderScheduler {
     fun syncMorningBriefing(
         context: Context,
         settings: AppSettings,
-        now: ZonedDateTime = ZonedDateTime.now()
+        now: ZonedDateTime = ZonedDateTime.now(),
+        forceTomorrow: Boolean = false
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -220,7 +222,7 @@ object ReminderScheduler {
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
-        if (!settings.remindersEnabled || !settings.morningBriefingEnabled) {
+        if (!settings.morningBriefingEnabled) {
             if (existingPi != null) {
                 alarmManager.cancel(existingPi)
                 existingPi.cancel()
@@ -231,7 +233,8 @@ object ReminderScheduler {
         val triggerAtMillis = ReminderCalculator.computeNextMorningBriefingMillis(
             hour = settings.morningBriefingHour,
             minute = settings.morningBriefingMinute,
-            now = now
+            now = now,
+            forceTomorrow = forceTomorrow
         )
         val pi = PendingIntent.getBroadcast(
             context,
@@ -242,6 +245,7 @@ object ReminderScheduler {
         scheduleAlarmCompat(alarmManager, triggerAtMillis, pi)
     }
 
+    @Synchronized
     fun scheduleSnooze(
         context: Context,
         testId: Long,
@@ -270,6 +274,12 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         scheduleAlarmCompat(alarmManager, System.currentTimeMillis() + delayMillis, pi)
+
+        // Track snooze request code so syncAll() cancels it if the test is studied/deleted or alerts are disabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val updated = HashSet(prefs.getStringSet(KEY_CODES, emptySet()).orEmpty())
+        updated.add(requestCode.toString())
+        prefs.edit().putStringSet(KEY_CODES, updated).apply()
     }
 
     private fun scheduleAlarmCompat(

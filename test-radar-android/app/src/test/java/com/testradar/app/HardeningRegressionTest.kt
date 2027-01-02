@@ -149,4 +149,52 @@ class HardeningRegressionTest {
         assertEquals(1, cleared)
         assertEquals(1, repo.getAllTests().size)
     }
+
+    @Test
+    fun `TestRepository importBackupTests merges duplicates and preserves v1_8 metadata`() = runTest {
+        val dao = FakeTestDao()
+        val repo = TestRepository(dao)
+
+        dao.insert(
+            TestItem(
+                subject = "Matematyka",
+                type = TestType.SPRAWDZIAN,
+                dateIso = "2027-01-20",
+                topic = "Funkcje",
+                isStudied = false
+            )
+        )
+
+        val imported = listOf(
+            TestItem(
+                subject = "Matematyka",
+                type = TestType.SPRAWDZIAN,
+                dateIso = "2027-01-20",
+                topic = "Funkcje kwadratowe i logarytmy",
+                isStudied = true,
+                studiedAt = 1_767_225_600_000L,
+                priority = com.testradar.app.data.model.TestPriority.HIGH,
+                customReminderOffsetsCsv = "7,1,0",
+                checklistJson = """[{"id":"1","text":"Zadania","done":true}]"""
+            ),
+            TestItem(
+                subject = "Biologia",
+                type = TestType.KARTKOWKA,
+                dateIso = "2027-01-22",
+                priority = com.testradar.app.data.model.TestPriority.LOW
+            )
+        )
+
+        val count = repo.importBackupTests(imported)
+        assertEquals(2, count)
+
+        val all = repo.getAllTests()
+        assertEquals(2, all.size)
+        val math = all.first { it.subject == "Matematyka" }
+        assertEquals(true, math.isStudied)
+        assertEquals(1_767_225_600_000L, math.studiedAt)
+        assertEquals(com.testradar.app.data.model.TestPriority.HIGH, math.priority)
+        assertEquals("7,1,0", math.customReminderOffsetsCsv)
+        assertEquals(1, math.checklist().size)
+    }
 }

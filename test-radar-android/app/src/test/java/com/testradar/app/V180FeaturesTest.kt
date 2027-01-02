@@ -67,6 +67,9 @@ class V180FeaturesTest {
     fun backupCodec_rejectsEmptyOrMalformedJson() {
         assertTrue(ScheduleBackupCodec.decode("").isFailure)
         assertTrue(ScheduleBackupCodec.decode("{not valid json").isFailure)
+        assertTrue(ScheduleBackupCodec.decode("{}").isFailure)
+        assertTrue(ScheduleBackupCodec.decode("""{"foo":"bar"}""").isFailure)
+        assertTrue(ScheduleBackupCodec.decode("[]").isFailure)
     }
 
     @Test
@@ -224,6 +227,17 @@ class V180FeaturesTest {
         assertEquals(
             ZonedDateTime.of(2027, 1, 10, 7, 30, 0, 0, zone).toInstant().toEpochMilli(),
             nextSameDay
+        )
+
+        val forcedTomorrow = ReminderCalculator.computeNextMorningBriefingMillis(
+            hour = 7,
+            minute = 30,
+            now = morningBefore,
+            forceTomorrow = true
+        )
+        assertEquals(
+            ZonedDateTime.of(2027, 1, 11, 7, 30, 0, 0, zone).toInstant().toEpochMilli(),
+            forcedTomorrow
         )
 
         val morningAfter = ZonedDateTime.of(2027, 1, 10, 8, 0, 0, 0, zone)

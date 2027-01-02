@@ -63,10 +63,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     val settings = SettingsRepository(appContext).current()
                     val isPolish = settings.language == com.testradar.app.data.model.AppLanguage.PL
 
-                    // Always reschedule tomorrow's briefing first
-                    ReminderScheduler.syncMorningBriefing(appContext, settings)
+                    // Always reschedule tomorrow's briefing first (forceTomorrow prevents double-fire on early delivery)
+                    ReminderScheduler.syncMorningBriefing(appContext, settings, forceTomorrow = true)
 
-                    if (!settings.remindersEnabled || !settings.morningBriefingEnabled) return@withTimeout
+                    if (!settings.morningBriefingEnabled) return@withTimeout
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED

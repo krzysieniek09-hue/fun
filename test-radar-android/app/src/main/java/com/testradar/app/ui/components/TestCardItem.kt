@@ -163,20 +163,24 @@ fun TestCardItem(
     val typeIcon = remember(item.type) { CategoryIcons.iconForTestType(item.type) }
     val typeLabel = s.testTypeLabel(item.type)
 
+    val currentItem by androidx.compose.runtime.rememberUpdatedState(item)
+    val currentOnToggleStudied by androidx.compose.runtime.rememberUpdatedState(onToggleStudied)
+    val currentOnDelete by androidx.compose.runtime.rememberUpdatedState(onDelete)
+
     val swipeState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
                 SwipeToDismissBoxValue.StartToEnd -> {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleStudied(item)
+                    currentOnToggleStudied(currentItem)
                     false // snap card back smoothly with studied state animation
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onDelete(item)
+                    currentOnDelete(currentItem)
                     true
                 }
-                SwipeToDismissBoxValue.Settled -> false
+                SwipeToDismissBoxValue.Settled -> true
             }
         }
     )
@@ -189,12 +193,12 @@ fun TestCardItem(
             val bgColor = when (dir) {
                 SwipeToDismissBoxValue.StartToEnd -> cs.primaryContainer
                 SwipeToDismissBoxValue.EndToStart -> cs.errorContainer
-                else -> cs.surfaceContainer
+                SwipeToDismissBoxValue.Settled -> androidx.compose.ui.graphics.Color.Transparent
             }
             val iconTint = when (dir) {
                 SwipeToDismissBoxValue.StartToEnd -> cs.onPrimaryContainer
                 SwipeToDismissBoxValue.EndToStart -> cs.onErrorContainer
-                else -> cs.onSurfaceVariant
+                SwipeToDismissBoxValue.Settled -> androidx.compose.ui.graphics.Color.Transparent
             }
             val align = if (dir == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart
             val icon = if (dir == SwipeToDismissBoxValue.EndToStart) Icons.Rounded.DeleteOutline else Icons.Rounded.Check
@@ -206,12 +210,14 @@ fun TestCardItem(
                     .padding(horizontal = 22.dp),
                 contentAlignment = align
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp)
-                )
+                if (dir != SwipeToDismissBoxValue.Settled) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     ) {
