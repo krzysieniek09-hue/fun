@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -42,9 +46,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.testradar.app.data.model.ParsedTestDraft
 import com.testradar.app.data.model.TestItem
@@ -72,6 +78,9 @@ fun ReviewSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
+    val validDraftCount = remember(drafts) {
+        drafts.count { it.subject.isNotBlank() && PolishDateParser.parseToIso(it.dateIso) != null }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -82,6 +91,8 @@ fun ReviewSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
         ) {
@@ -108,7 +119,7 @@ fun ReviewSheet(
                 }
 
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss")
+                    Icon(Icons.Rounded.Close, contentDescription = s.cdClose)
                 }
             }
 
@@ -117,7 +128,7 @@ fun ReviewSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 itemsIndexed(drafts, key = { _, d -> d.id }) { index, draft ->
@@ -148,6 +159,7 @@ fun ReviewSheet(
 
                 Button(
                     onClick = onSaveAll,
+                    enabled = validDraftCount > 0,
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
@@ -155,7 +167,7 @@ fun ReviewSheet(
                 ) {
                     Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(s.saveTestsCta(drafts.size))
+                    Text(s.saveTestsCta(validDraftCount))
                 }
             }
         }
@@ -170,7 +182,11 @@ private fun ReviewDraftCard(
     onDelete: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    var showDatePicker by remember { mutableStateOf(false) }
+    val s = com.testradar.app.ui.theme.appStrings()
+    var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
+    val dateInvalid = remember(draft.dateIso) {
+        draft.dateIso.isNotBlank() && PolishDateParser.parseToIso(draft.dateIso) == null
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -204,7 +220,7 @@ private fun ReviewDraftCard(
                             color = cs.tertiaryContainer
                         ) {
                             Text(
-                                text = "Updates existing entry",
+                                text = s.updatesExisting,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cs.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -216,7 +232,7 @@ private fun ReviewDraftCard(
                             color = cs.primaryContainer
                         ) {
                             Text(
-                                text = "New test",
+                                text = s.newTest,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cs.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -225,10 +241,10 @@ private fun ReviewDraftCard(
                     }
                 }
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Discard entry",
+                        contentDescription = s.cdDiscardDraft,
                         tint = cs.error
                     )
                 }
@@ -238,22 +254,26 @@ private fun ReviewDraftCard(
                 OutlinedTextField(
                     value = draft.subject,
                     onValueChange = { onChange(draft.copy(subject = it)) },
-                    label = { Text("Subject") },
+                    label = { Text(s.subjectLabel) },
+                    isError = draft.subject.isBlank(),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1.2f)
                 )
                 OutlinedTextField(
                     value = draft.dateIso,
                     onValueChange = { onChange(draft.copy(dateIso = it)) },
-                    label = { Text("Date") },
+                    label = { Text(s.dateLabel) },
                     placeholder = { Text("YYYY-MM-DD") },
+                    isError = dateInvalid || draft.dateIso.isBlank(),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     trailingIcon = {
                         IconButton(onClick = { showDatePicker = true }) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarToday,
-                                contentDescription = "Pick date",
+                                contentDescription = s.cdPickDate,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -280,7 +300,7 @@ private fun ReviewDraftCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text(t.labelPl, style = MaterialTheme.typography.labelMedium) }
+                        label = { Text(s.testTypeLabel(t), style = MaterialTheme.typography.labelMedium) }
                     )
                 }
             }
@@ -288,8 +308,9 @@ private fun ReviewDraftCard(
             OutlinedTextField(
                 value = draft.topic,
                 onValueChange = { onChange(draft.copy(topic = it)) },
-                label = { Text("Topic / Scope (optional)") },
+                label = { Text(s.topicLabel) },
                 maxLines = 3,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -323,11 +344,28 @@ fun EditTestSheet(
         prefillDateIso ?: LocalDate.now().plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE)
     }
 
-    var subject by remember(initialTest) { mutableStateOf(initialTest?.subject.orEmpty()) }
-    var dateRaw by remember(initialTest, prefillDateIso) { mutableStateOf(initialTest?.dateIso ?: defaultDate) }
-    var type by remember(initialTest) { mutableStateOf(initialTest?.type ?: TestType.SPRAWDZIAN) }
-    var topic by remember(initialTest) { mutableStateOf(initialTest?.topic.orEmpty()) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    val key = initialTest?.id ?: -1L
+    var subject by rememberSaveable(key) { mutableStateOf(initialTest?.subject.orEmpty()) }
+    var dateRaw by rememberSaveable(key, prefillDateIso) { mutableStateOf(initialTest?.dateIso ?: defaultDate) }
+    var type by rememberSaveable(key) { mutableStateOf(initialTest?.type ?: TestType.SPRAWDZIAN) }
+    var topic by rememberSaveable(key) { mutableStateOf(initialTest?.topic.orEmpty()) }
+    var showDatePicker by rememberSaveable(key) { mutableStateOf(false) }
+
+    val isDateValid = remember(dateRaw) { PolishDateParser.parseToIso(dateRaw) != null }
+    val canSave = subject.isNotBlank() && isDateValid
+
+    val submit = {
+        if (canSave) {
+            onSave(
+                initialTest?.id,
+                subject,
+                type,
+                dateRaw,
+                topic,
+                initialTest?.isStudied ?: false
+            )
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -338,6 +376,9 @@ fun EditTestSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -364,6 +405,7 @@ fun EditTestSheet(
                 onValueChange = { subject = it },
                 label = { Text(s.subjectHint) },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -372,12 +414,14 @@ fun EditTestSheet(
                 value = dateRaw,
                 onValueChange = { dateRaw = it },
                 label = { Text(s.dateHint) },
+                isError = dateRaw.isNotBlank() && !isDateValid,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 trailingIcon = {
                     IconButton(onClick = { showDatePicker = true }) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = "Choose date"
+                            contentDescription = s.cdPickDate
                         )
                     }
                 },
@@ -402,7 +446,7 @@ fun EditTestSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text(t.labelPl) }
+                        label = { Text(s.testTypeLabel(t)) }
                     )
                 }
             }
@@ -412,6 +456,8 @@ fun EditTestSheet(
                 onValueChange = { topic = it },
                 label = { Text(s.topicLabel) },
                 maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -419,16 +465,8 @@ fun EditTestSheet(
             Spacer(Modifier.height(6.dp))
 
             Button(
-                onClick = {
-                    onSave(
-                        initialTest?.id,
-                        subject,
-                        type,
-                        dateRaw,
-                        topic,
-                        initialTest?.isStudied ?: false
-                    )
-                },
+                onClick = submit,
+                enabled = canSave,
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()

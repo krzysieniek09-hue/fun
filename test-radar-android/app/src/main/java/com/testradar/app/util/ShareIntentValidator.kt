@@ -1,6 +1,7 @@
 package com.testradar.app.util
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 
 /**
@@ -25,7 +26,7 @@ object ShareIntentValidator {
     /**
      * Pure-Kotlin filter used both at runtime and in JVM unit tests.
      * - Rejects any URI whose scheme is not `content`.
-     * - Rejects any URI whose resolved MIME type (when non-null) is not a safe raster `image/` type.
+     * - Rejects any URI whose resolved MIME type is null or not a safe raster `image/` type.
      * - Deduplicates by key and caps batch size at [MAX_SHARED_IMAGES].
      */
     fun <T> filterValid(
@@ -40,8 +41,7 @@ object ShareIntentValidator {
         for (item in items) {
             if (result.size >= maxCount) break
             if (!isAllowedScheme(schemeOf(item))) continue
-            val mime = mimeOf(item)
-            if (mime != null && !isAllowedImageMime(mime)) continue
+            if (!isAllowedImageMime(mimeOf(item))) continue
             val key = keyOf(item)
             if (seen.add(key)) {
                 result.add(item)
@@ -55,7 +55,21 @@ object ShareIntentValidator {
         return filterValid(
             items = rawUris,
             schemeOf = { it.scheme },
-            mimeOf = { uri -> runCatching { resolver.getType(uri) }.getOrNull() },
+            mimeOf = { uri ->
+                val resolved = runCatching { resolver.getType(uri) }.getOrNull()
+                if (!resolved.isNullOrBlank()) {
+                    resolved
+                } else {
+                    // Fallback: probe image header bounds only if ContentResolver omitted MIME
+                    runCatching {
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        resolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, opts)
+                        }
+                        opts.outMimeType
+                    }.getOrNull()
+                }
+            },
             keyOf = { it.toString() }
         )
     }

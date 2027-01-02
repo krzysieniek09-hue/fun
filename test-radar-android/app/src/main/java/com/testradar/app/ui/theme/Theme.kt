@@ -21,6 +21,10 @@ import com.testradar.app.data.model.AppLanguage
 import com.testradar.app.data.model.ColorSeed
 import com.testradar.app.data.model.ThemeMode
 
+import androidx.compose.runtime.compositionLocalOf
+
+val LocalDarkTheme = compositionLocalOf { true }
+
 val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -60,7 +64,10 @@ fun TestRadarTheme(
         }
     }
 
-    CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
+    CompositionLocalProvider(
+        LocalStrings provides stringsFor(language),
+        LocalDarkTheme provides darkTheme
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),

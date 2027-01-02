@@ -3,14 +3,17 @@ package com.testradar.app.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import com.testradar.app.R
 import com.testradar.app.data.model.TestItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 
 class TestRadarWidgetProvider : AppWidgetProvider() {
@@ -20,11 +23,18 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        val appContext = context.applicationContext
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val loaded = WidgetDataLoader.load(context)
-                renderWidgets(context, appWidgetManager, appWidgetIds, loaded)
+                withTimeout(8_000L) {
+                    val loaded = WidgetDataLoader.load(appContext)
+                    renderWidgets(appContext, appWidgetManager, appWidgetIds, loaded)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to update Upcoming List widget", t)
             } finally {
                 pendingResult.finish()
             }
@@ -32,6 +42,8 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private const val TAG = "TestRadarWidget"
+
         private data class RowIds(
             val row: Int,
             val badge: Int,
@@ -130,12 +142,12 @@ class TestRadarWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(slot.badge, badgeText)
             views.setInt(slot.badge, "setBackgroundResource", bgRes)
-            views.setTextColor(slot.badge, ContextCompat.getColor(context, fgRes))
+            NextUpWidgetProvider.applyAdaptiveTextColor(context, views, slot.badge, fgRes)
             views.setTextViewText(slot.subject, item.subject)
 
             val datePart = WidgetDataLoader.formatShortDate(item.localDate(), item.dateIso, isPl)
             val meta = buildString {
-                append(item.type.labelPl)
+                append(item.type.label(isPl))
                 append(" • ")
                 append(datePart)
                 if (item.topic.isNotBlank()) {

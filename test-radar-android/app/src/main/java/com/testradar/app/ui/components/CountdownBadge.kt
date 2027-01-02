@@ -108,12 +108,13 @@ fun CountdownBadge(
     )
     val shape = expressiveUrgencyShape(daysUntil = daysUntil, isStudied = isStudied, hero = hero)
 
-    // Subtle organic motion on the Hero scalloped shape while keeping countdown numerals rock-steady
-    val shapeRotation: Float
-    val shapePulse: Float
+    // Subtle organic motion on the Hero scalloped shape while keeping countdown numerals rock-steady.
+    // Keep as State<Float>? so reads stay strictly in the draw phase (graphicsLayer) with zero recomposition.
+    val rotState: androidx.compose.runtime.State<Float>?
+    val pulseState: androidx.compose.runtime.State<Float>?
     if (hero && !isStudied) {
         val infinite = rememberInfiniteTransition(label = "heroBadgeInfinite")
-        val rot by infinite.animateFloat(
+        rotState = infinite.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -122,7 +123,7 @@ fun CountdownBadge(
             ),
             label = "heroBadgeRot"
         )
-        val pulse by infinite.animateFloat(
+        pulseState = infinite.animateFloat(
             initialValue = 1f,
             targetValue = if (daysUntil <= 2L) 1.045f else 1.02f,
             animationSpec = infiniteRepeatable(
@@ -131,11 +132,9 @@ fun CountdownBadge(
             ),
             label = "heroBadgePulse"
         )
-        shapeRotation = rot
-        shapePulse = pulse
     } else {
-        shapeRotation = 0f
-        shapePulse = 1f
+        rotState = null
+        pulseState = null
     }
 
     val s = com.testradar.app.ui.theme.appStrings()
@@ -151,14 +150,15 @@ fun CountdownBadge(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        // Rotating expressive shape layer
+        // Rotating expressive shape layer (draw-phase only)
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    rotationZ = shapeRotation
-                    scaleX = shapePulse
-                    scaleY = shapePulse
+                    rotationZ = rotState?.value ?: 0f
+                    val pulse = pulseState?.value ?: 1f
+                    scaleX = pulse
+                    scaleY = pulse
                 },
             shape = shape,
             color = bg
@@ -183,7 +183,7 @@ fun CountdownBadge(
                 if (studied) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Studied",
+                        contentDescription = null,
                         tint = fg,
                         modifier = Modifier.size(if (hero) 30.dp else 24.dp)
                     )

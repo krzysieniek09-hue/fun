@@ -5,17 +5,18 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.testradar.app.R
-import com.testradar.app.data.local.SettingsRepository
-import com.testradar.app.data.local.TestRadarDatabase
-import com.testradar.app.data.local.TestRepository
-import com.testradar.app.notifications.ReminderScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * 2x2 Google Pixel Clock/Weather-inspired widget displaying ONLY the single closest
@@ -24,38 +25,23 @@ import kotlinx.coroutines.launch
  */
 class NextUpWidgetProvider : AppWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_MARK_NEXT_STUDIED) {
-            val testId = intent.getLongExtra(EXTRA_TEST_ID, -1L)
-            if (testId > 0L) {
-                val pendingResult = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        val repo = TestRepository(TestRadarDatabase.getInstance(context).testDao())
-                        repo.setStudied(testId, true)
-                        val settings = SettingsRepository(context).current()
-                        ReminderScheduler.syncAll(context, repo.getAllTests(), settings)
-                        WidgetUpdater.refreshAll(context)
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-            }
-            return
-        }
-        super.onReceive(context, intent)
-    }
-
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        val appContext = context.applicationContext
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val loaded = WidgetDataLoader.load(context)
-                renderWidgets(context, appWidgetManager, appWidgetIds, loaded)
+                withTimeout(8_000L) {
+                    val loaded = WidgetDataLoader.load(appContext)
+                    renderWidgets(appContext, appWidgetManager, appWidgetIds, loaded)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to update NextUp widget", t)
             } finally {
                 pendingResult.finish()
             }
@@ -63,8 +49,15 @@ class NextUpWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        const val ACTION_MARK_NEXT_STUDIED = "com.testradar.app.widget.ACTION_MARK_NEXT_STUDIED"
-        private const val EXTRA_TEST_ID = "extra_widget_test_id"
+        private const val TAG = "NextUpWidgetProvider"
+
+        internal fun applyAdaptiveTextColor(context: Context, views: RemoteViews, viewId: Int, colorRes: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(viewId, "setTextColor", colorRes)
+            } else {
+                views.setTextColor(viewId, ContextCompat.getColor(context, colorRes))
+            }
+        }
 
         fun renderWidgets(
             context: Context,
@@ -92,10 +85,7 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_next_done_btn, View.GONE)
                     views.setImageViewResource(R.id.widget_next_cookie_bg, R.drawable.widget_shape_cookie_done)
                     views.setTextViewText(R.id.widget_next_countdown, "✓")
-                    views.setTextColor(
-                        R.id.widget_next_countdown,
-                        ContextCompat.getColor(context, R.color.widget_done_fg)
-                    )
+                    applyAdaptiveTextColor(context, views, R.id.widget_next_countdown, R.color.widget_done_fg)
                     views.setTextViewText(
                         R.id.widget_next_label,
                         if (isPl) "GOTOWE" else "ALL CLEAR"
@@ -110,9 +100,9 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     )
                 } else {
                     views.setViewVisibility(R.id.widget_next_done_btn, View.VISIBLE)
-                    val markDoneIntent = Intent(context, NextUpWidgetProvider::class.java).apply {
-                        action = ACTION_MARK_NEXT_STUDIED
-                        putExtra(EXTRA_TEST_ID, next.id)
+                    val markDoneIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+                        action = WidgetActionReceiver.ACTION_MARK_NEXT_STUDIED
+                        putExtra(WidgetActionReceiver.EXTRA_TEST_ID, next.id)
                     }
                     val markDonePi = PendingIntent.getBroadcast(
                         context,
@@ -131,10 +121,7 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     }
                     views.setImageViewResource(R.id.widget_next_cookie_bg, cookieRes)
                     views.setTextViewText(R.id.widget_next_countdown, countdown)
-                    views.setTextColor(
-                        R.id.widget_next_countdown,
-                        ContextCompat.getColor(context, fgRes)
-                    )
+                    applyAdaptiveTextColor(context, views, R.id.widget_next_countdown, fgRes)
                     views.setTextViewText(
                         R.id.widget_next_label,
                         if (isPl) "NAJBLIŻSZY" else "NEXT UP"
@@ -144,7 +131,7 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     val shortDate = WidgetDataLoader.formatShortDate(next.localDate(), next.dateIso, isPl)
                     views.setTextViewText(
                         R.id.widget_next_meta,
-                        "${next.type.labelPl} • $shortDate"
+                        "${next.type.label(isPl)} • $shortDate"
                     )
                 }
 

@@ -26,15 +26,20 @@ object PolishDateParser {
         "gru" to 12
     )
 
+    private val relativePojutrzeRegex = Regex("""\bpojutrze\b""")
+    private val relativeJutroRegex = Regex("""\bjutro\b""")
+    private val relativeDzisRegex = Regex("""\bdzis(?:iaj)?\b""")
+    private val nonDatePrefixRegex = Regex("""\b(?:rozdz(?:ial)?|zad(?:anie)?|str(?:ona)?|pkt|lekcj[aei]|cw(?:iczenie)?|nr|temat|dzial|punkt)\.?\s*$""")
+
     fun parseToIso(raw: String, referenceDate: LocalDate = LocalDate.now()): String? {
         if (raw.isBlank()) return null
         val cleaned = stripDiacritics(raw).lowercase().trim()
 
-        // Relative Polish date labels
+        // Relative Polish date labels (word-bounded)
         when {
-            cleaned.contains("pojutrze") -> return referenceDate.plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE)
-            cleaned.contains("jutro") -> return referenceDate.plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
-            cleaned.contains("dzis") -> return referenceDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            relativePojutrzeRegex.containsMatchIn(cleaned) -> return referenceDate.plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE)
+            relativeJutroRegex.containsMatchIn(cleaned) -> return referenceDate.plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
+            relativeDzisRegex.containsMatchIn(cleaned) -> return referenceDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
         }
 
         // ISO YYYY-MM-DD
@@ -69,11 +74,16 @@ object PolishDateParser {
             }
         }
 
-        // DD.MM or DD/MM without year
-        shortNumericRegex.find(cleaned)?.let { match ->
+        // DD.MM or DD/MM without year (guard against textbook/exercise numbers like "Rozdział 3.4" or "Zad. 1.2")
+        for (match in shortNumericRegex.findAll(cleaned)) {
+            val prefix = cleaned.substring(0, match.range.first).trimEnd()
+            if (nonDatePrefixRegex.containsMatchIn(prefix)) continue
             val d = match.groupValues[1].toInt()
             val m = match.groupValues[2].toInt()
-            return resolveYearForDayMonth(d, m, referenceDate)?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val resolved = resolveYearForDayMonth(d, m, referenceDate)
+            if (resolved != null) {
+                return resolved.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            }
         }
 
         return null

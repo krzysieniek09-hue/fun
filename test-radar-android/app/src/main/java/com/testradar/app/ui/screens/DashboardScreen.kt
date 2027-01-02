@@ -105,12 +105,13 @@ import com.testradar.app.ui.components.animateSafeCornerDpAsState
 import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val headerDayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.forLanguageTag("pl-PL"))
-private val heroDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl-PL"))
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -131,9 +132,10 @@ fun DashboardScreen(
     onLoadSampleTests: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
+    val today = state.today
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
+    val heroDateFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", s.locale) }
     val haptics = LocalHapticFeedback.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -152,7 +154,8 @@ fun DashboardScreen(
             val queryOk = normalizedQuery.isEmpty() ||
                 PolishDateParser.stripDiacritics(item.subject).lowercase().contains(normalizedQuery) ||
                 PolishDateParser.stripDiacritics(item.topic).lowercase().contains(normalizedQuery) ||
-                PolishDateParser.stripDiacritics(item.type.labelPl).lowercase().contains(normalizedQuery)
+                PolishDateParser.stripDiacritics(item.type.labelPl).lowercase().contains(normalizedQuery) ||
+                item.type.labelEn.lowercase().contains(normalizedQuery)
             subjectOk && studiedOk && queryOk
         }.sortedWith(compareBy<TestItem> { it.isStudied }.thenBy { it.dateIso }.thenBy { it.subject })
     }
@@ -193,7 +196,7 @@ fun DashboardScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         val dateStr = today.format(heroDateFormatter)
-                            .replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
+                            .replaceFirstChar { it.titlecase(s.locale) }
                         Text(
                             text = dateStr,
                             style = MaterialTheme.typography.bodyMedium,
@@ -241,7 +244,7 @@ fun DashboardScreen(
                                 ) { isOpen ->
                                     Icon(
                                         imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                                        contentDescription = if (isOpen) "Close search" else "Search tests"
+                                        contentDescription = if (isOpen) s.cdClose else s.searchPlaceholder
                                     )
                                 }
                             }
@@ -264,7 +267,7 @@ fun DashboardScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = s.exportAllIcsCta
+                                contentDescription = s.cdExportAll
                             )
                         }
                     }
@@ -287,13 +290,14 @@ fun DashboardScreen(
                         trailingIcon = if (state.searchQuery.isNotEmpty()) {
                             {
                                 IconButton(onClick = { onSetSearchQuery("") }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = s.clear)
+                                    Icon(Icons.Rounded.Close, contentDescription = s.cdClearSearch)
                                 }
                             }
                         } else {
                             null
                         },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         shape = CircleShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = cs.surfaceContainerHigh,
@@ -531,7 +535,7 @@ private fun NextUpHeroCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${s.nextUpPrefix} • ${item.type.labelPl.uppercase()}",
+                        text = "${s.nextUpPrefix} • ${s.testTypeLabel(item.type).uppercase(s.locale)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = containerFg.copy(alpha = 0.82f),
                         maxLines = 1,
@@ -570,6 +574,7 @@ private fun NextUpHeroCard(
                 Spacer(Modifier.height(10.dp))
                 Surface(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .pressScale(pillInteraction, pressedScale = 0.92f)
                         .clip(CircleShape)
                         .clickable(
@@ -647,7 +652,7 @@ private fun QuickStatsBentoRow(
                     color = cs.onSurface
                 )
                 Text(
-                    text = if (thisWeekCount == 1) s.upcomingTestSingular else s.upcomingTestPlural,
+                    text = s.upcomingTestsLabel(thisWeekCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
@@ -906,10 +911,14 @@ private fun DayGroupBlock(
     onDelete: (TestItem) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    val date = runCatching { LocalDate.parse(dateIso) }.getOrNull()
-    val headerTitle = date?.format(headerDayFormatter)
-        ?.replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
-        ?: dateIso
+    val s = com.testradar.app.ui.theme.appStrings()
+    val headerDayFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("EEEE, d MMM", s.locale) }
+    val date = remember(dateIso) { runCatching { LocalDate.parse(dateIso) }.getOrNull() }
+    val headerTitle = remember(date, headerDayFormatter, s.locale) {
+        date?.format(headerDayFormatter)
+            ?.replaceFirstChar { it.titlecase(s.locale) }
+            ?: dateIso
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -969,13 +978,15 @@ private fun MorphingFilterChip(
 
     Surface(
         modifier = Modifier
-            .height(38.dp)
+            .height(40.dp)
             .pressScale(interactionSource, pressedScale = 0.93f)
             .clip(RoundedCornerShape(corner))
             .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = Role.Checkbox,
                 onClick = onClick
             ),
         shape = RoundedCornerShape(corner),

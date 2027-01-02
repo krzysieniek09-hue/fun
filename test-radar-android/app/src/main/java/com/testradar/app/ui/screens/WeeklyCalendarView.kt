@@ -51,15 +51,14 @@ import com.testradar.app.ui.components.animateSafeCornerDpAsState
 import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
-
-private val polishLocale = Locale.forLanguageTag("pl-PL")
-private val weekRangeFormatter = DateTimeFormatter.ofPattern("d MMM", polishLocale)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,19 +72,23 @@ fun WeeklyCalendarView(
     onDelete: (TestItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var weekOffset by remember { mutableIntStateOf(0) }
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     val monday = remember(today, weekOffset) {
         today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(weekOffset.toLong())
     }
     val days = remember(monday) { (0..6).map { monday.plusDays(it.toLong()) } }
 
-    var selectedDate by remember(monday) {
-        mutableStateOf(if (today in days) today else days.first())
+    var selectedDateIso by rememberSaveable(monday.toString()) {
+        mutableStateOf((if (today in days) today else days.first()).toString())
+    }
+    val selectedDate = remember(selectedDateIso, monday) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(days.first())
     }
 
     val testsByDate = remember(tests) { tests.groupBy { it.dateIso } }
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
+    val weekRangeFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("d MMM", s.locale) }
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -112,7 +115,7 @@ fun WeeklyCalendarView(
                         interactionSource = prevInteraction,
                         modifier = Modifier.pressScale(prevInteraction, pressedScale = 0.88f)
                     ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous week")
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = s.cdPreviousWeek)
                     }
 
                     AnimatedContent(
@@ -151,7 +154,7 @@ fun WeeklyCalendarView(
                         interactionSource = nextInteraction,
                         modifier = Modifier.pressScale(nextInteraction, pressedScale = 0.88f)
                     ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next week")
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = s.cdNextWeek)
                     }
                 }
 
@@ -213,13 +216,16 @@ fun WeeklyCalendarView(
                                         scaleY = selectedScale
                                     }
                                     .clip(RoundedCornerShape(radius))
-                                    .clickable(
+                                    .selectable(
+                                        selected = isSelected,
                                         interactionSource = dayInteraction,
-                                        indication = ripple()
-                                    ) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        selectedDate = day
-                                    },
+                                        indication = ripple(),
+                                        role = Role.Tab,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            selectedDateIso = day.toString()
+                                        }
+                                    ),
                                 shape = RoundedCornerShape(radius),
                                 color = bg,
                                 contentColor = fg
@@ -230,9 +236,9 @@ fun WeeklyCalendarView(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, polishLocale)
+                                        text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, s.locale)
                                             .replace(".", "")
-                                            .uppercase(),
+                                            .uppercase(s.locale),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = fg.copy(alpha = 0.78f),
                                         textAlign = TextAlign.Center

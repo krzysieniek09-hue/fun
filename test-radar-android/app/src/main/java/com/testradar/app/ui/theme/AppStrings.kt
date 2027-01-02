@@ -3,8 +3,15 @@ package com.testradar.app.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import com.testradar.app.data.model.AppLanguage
+import com.testradar.app.data.model.ColorSeed
+import com.testradar.app.data.model.TestType
+import java.util.Locale
 
 data class AppStrings(
+    val isPolish: Boolean,
+    val locale: Locale,
+    val weekdaysShort: List<String>,
+
     // Nav & general
     val navRadar: String,
     val navSettings: String,
@@ -31,6 +38,7 @@ data class AppStrings(
     val thisWeekLabel: String,
     val upcomingTestSingular: String,
     val upcomingTestPlural: String,
+    val upcomingTestsLabel: (Int) -> String,
     val readyLabel: String,
     val allPrepared: String,
     val leftToStudy: (Int) -> String,
@@ -124,10 +132,64 @@ data class AppStrings(
     val noTestsStored: String,
     val testsStoredCount: (Int) -> String,
     val clearAllDialogTitle: String,
-    val clearAllDialogBody: (Int) -> String
-)
+    val clearAllDialogBody: (Int) -> String,
+
+    // Accessibility contentDescriptions
+    val cdScanScreenshots: String,
+    val cdAddTest: String,
+    val cdClearSearch: String,
+    val cdExportAll: String,
+    val cdPreviousWeek: String,
+    val cdNextWeek: String,
+    val cdPreviousMonth: String,
+    val cdNextMonth: String,
+    val cdPickDate: String,
+    val cdDiscardDraft: String,
+    val cdEditTest: String,
+    val cdDeleteTest: String,
+    val cdRemoveSubtopic: String,
+    val cdAddSubtopic: String,
+    val cdToggleKeyVisibility: String,
+    val cdToggleStudied: String,
+    val cdClose: String
+) {
+    fun testTypeLabel(type: TestType): String = type.label(isPolish)
+
+    fun colorSeedLabel(seed: ColorSeed): String = if (isPolish) {
+        when (seed) {
+            ColorSeed.DYNAMIC -> "Tapeta"
+            ColorSeed.PIXEL_BLUE -> "Pixel Blue"
+            ColorSeed.SAGE -> "Szałwia"
+            ColorSeed.TERRACOTTA -> "Terakota"
+            ColorSeed.LAVENDER -> "Lawenda"
+        }
+    } else {
+        seed.label
+    }
+}
+
+/**
+ * Correct Polish 3-form pluralization:
+ * - 1 -> singular ("sprawdzian wkrótce")
+ * - 2..4, 22..24, ... (excluding 12..14) -> paucal ("sprawdziany wkrótce")
+ * - 0, 5..21, ... -> genitive plural ("sprawdzianów wkrótce")
+ */
+internal fun polishUpcomingTestsLabel(count: Int): String {
+    val abs = kotlin.math.abs(count)
+    val mod10 = abs % 10
+    val mod100 = abs % 100
+    return when {
+        abs == 1 -> "sprawdzian wkrótce"
+        mod10 in 2..4 && mod100 !in 12..14 -> "sprawdziany wkrótce"
+        else -> "sprawdzianów wkrótce"
+    }
+}
 
 val EnglishStrings = AppStrings(
+    isPolish = false,
+    locale = Locale.ENGLISH,
+    weekdaysShort = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU"),
+
     navRadar = "Radar",
     navSettings = "Settings",
     cancel = "Cancel",
@@ -151,6 +213,7 @@ val EnglishStrings = AppStrings(
     thisWeekLabel = "THIS WEEK",
     upcomingTestSingular = "upcoming test",
     upcomingTestPlural = "upcoming tests",
+    upcomingTestsLabel = { n -> if (n == 1) "upcoming test" else "upcoming tests" },
     readyLabel = "READY",
     allPrepared = "All prepared!",
     leftToStudy = { n -> "$n left to study" },
@@ -241,10 +304,32 @@ val EnglishStrings = AppStrings(
     clearAllDialogTitle = "Clear all tests?",
     clearAllDialogBody = { n ->
         "This will delete all $n saved tests and cancel their scheduled reminders. Your API key and theme settings will stay untouched."
-    }
+    },
+
+    cdScanScreenshots = "Scan Vulcan screenshots",
+    cdAddTest = "Add test manually",
+    cdClearSearch = "Clear search",
+    cdExportAll = "Export upcoming tests to calendar",
+    cdPreviousWeek = "Previous week",
+    cdNextWeek = "Next week",
+    cdPreviousMonth = "Previous month",
+    cdNextMonth = "Next month",
+    cdPickDate = "Pick date",
+    cdDiscardDraft = "Discard draft",
+    cdEditTest = "Edit test",
+    cdDeleteTest = "Delete test",
+    cdRemoveSubtopic = "Remove sub-topic",
+    cdAddSubtopic = "Add sub-topic",
+    cdToggleKeyVisibility = "Toggle API key visibility",
+    cdToggleStudied = "Toggle studied status",
+    cdClose = "Close"
 )
 
 val PolishStrings = AppStrings(
+    isPolish = true,
+    locale = Locale.forLanguageTag("pl-PL"),
+    weekdaysShort = listOf("PN", "WT", "ŚR", "CZ", "PT", "SO", "ND"),
+
     navRadar = "Radar",
     navSettings = "Ustawienia",
     cancel = "Anuluj",
@@ -268,6 +353,7 @@ val PolishStrings = AppStrings(
     thisWeekLabel = "TEN TYDZIEŃ",
     upcomingTestSingular = "sprawdzian wkrótce",
     upcomingTestPlural = "sprawdziany wkrótce",
+    upcomingTestsLabel = ::polishUpcomingTestsLabel,
     readyLabel = "GOTOWOŚĆ",
     allPrepared = "Wszystko opanowane!",
     leftToStudy = { n -> "Zostało do nauki: $n" },
@@ -358,7 +444,25 @@ val PolishStrings = AppStrings(
     clearAllDialogTitle = "Usunąć wszystkie wpisy?",
     clearAllDialogBody = { n ->
         "Spowoduje to usunięcie wszystkich $n zapisanych sprawdzianów i anulowanie powiadomień. Klucz API i motyw pozostaną zachowane."
-    }
+    },
+
+    cdScanScreenshots = "Skanuj zrzuty ekranu z Vulcana",
+    cdAddTest = "Dodaj sprawdzian ręcznie",
+    cdClearSearch = "Wyczyść wyszukiwanie",
+    cdExportAll = "Eksportuj nadchodzące sprawdziany do kalendarza",
+    cdPreviousWeek = "Poprzedni tydzień",
+    cdNextWeek = "Następny tydzień",
+    cdPreviousMonth = "Poprzedni miesiąc",
+    cdNextMonth = "Następny miesiąc",
+    cdPickDate = "Wybierz datę",
+    cdDiscardDraft = "Odrzuć wpis",
+    cdEditTest = "Edytuj sprawdzian",
+    cdDeleteTest = "Usuń sprawdzian",
+    cdRemoveSubtopic = "Usuń zagadnienie",
+    cdAddSubtopic = "Dodaj zagadnienie",
+    cdToggleKeyVisibility = "Pokaż lub ukryj klucz API",
+    cdToggleStudied = "Zmień status nauki",
+    cdClose = "Zamknij"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

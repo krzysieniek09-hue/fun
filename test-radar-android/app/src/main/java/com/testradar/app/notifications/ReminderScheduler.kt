@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.testradar.app.data.model.AppLanguage
 import com.testradar.app.data.model.AppSettings
 import com.testradar.app.data.model.TestItem
 import java.time.ZonedDateTime
@@ -39,16 +40,18 @@ object ReminderScheduler {
     internal fun buildScheduleIntent(
         context: Context,
         test: TestItem,
-        offsetDays: Int
+        offsetDays: Int,
+        isPolish: Boolean = false
     ): Intent {
         return Intent(context, ReminderReceiver::class.java).apply {
             action = SCHEDULE_ACTION
             putExtra(ReminderReceiver.EXTRA_TEST_ID, test.id)
             putExtra(ReminderReceiver.EXTRA_SUBJECT, test.subject)
-            putExtra(ReminderReceiver.EXTRA_TYPE, test.type.labelPl)
+            putExtra(ReminderReceiver.EXTRA_TYPE, test.type.label(isPolish))
             putExtra(ReminderReceiver.EXTRA_TOPIC, test.topic)
             putExtra(ReminderReceiver.EXTRA_DATE_ISO, test.dateIso)
             putExtra(ReminderReceiver.EXTRA_OFFSET_DAYS, offsetDays)
+            putExtra(ReminderReceiver.EXTRA_IS_POLISH, isPolish)
         }
     }
 
@@ -117,6 +120,7 @@ object ReminderScheduler {
         }.getOrDefault(false)
     }
 
+    @Synchronized
     fun syncAll(
         context: Context,
         tests: List<TestItem>,
@@ -125,6 +129,7 @@ object ReminderScheduler {
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val isPolish = settings.language == AppLanguage.PL
 
         // Cancel previously registered alarms cleanly (matching action + component)
         val oldCodes = prefs.getStringSet(KEY_CODES, emptySet()).orEmpty()
@@ -162,7 +167,7 @@ object ReminderScheduler {
             )
 
             for (trigger in triggers) {
-                val intent = buildScheduleIntent(context, test, trigger.offsetDays)
+                val intent = buildScheduleIntent(context, test, trigger.offsetDays, isPolish = isPolish)
                 val pi = PendingIntent.getBroadcast(
                     context,
                     trigger.requestCode,

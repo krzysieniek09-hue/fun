@@ -1,9 +1,9 @@
 package com.testradar.app.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.Bolt
@@ -97,7 +97,7 @@ object CategoryIcons {
     }
 
     fun iconForTestType(type: TestType): ImageVector = when (type) {
-        TestType.SPRAWDZIAN -> Icons.Rounded.Assignment
+        TestType.SPRAWDZIAN -> Icons.AutoMirrored.Rounded.Assignment
         TestType.KARTKOWKA -> Icons.Rounded.EditNote
         TestType.PRACA_KLASOWA -> Icons.Rounded.Description
         TestType.ZADANIE_DOMOWE -> Icons.Rounded.HomeWork

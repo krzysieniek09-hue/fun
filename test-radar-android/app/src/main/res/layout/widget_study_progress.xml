@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_progress_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="16dp"
+    tools:targetApi="s">
 
     <!-- Header: Google-style app mark + title + % pill + rounded-square Scan button -->
     <LinearLayout
@@ -93,14 +95,25 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Animated Pixel OS Media Player Squiggly Progress Line (6-frame smooth loop) -->
+    <!-- Static squiggly bar used at 0% or 100% progress (zero launcher flipping overhead) -->
+    <ImageView
+        android:id="@+id/widget_squiggly_static"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="6dp"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/ic_widget_squiggly_preview"
+        android:visibility="gone" />
+
+    <!-- Animated Pixel OS Media Player Squiggly Progress Line (6-frame loop when 1..99%) -->
     <ViewFlipper
         android:id="@+id/widget_squiggly_flipper"
         android:layout_width="match_parent"
         android:layout_height="24dp"
         android:layout_marginTop="6dp"
         android:autoStart="true"
-        android:flipInterval="125">
+        android:flipInterval="165">
 
         <ImageView
             android:id="@+id/widget_squiggly_frame_0"

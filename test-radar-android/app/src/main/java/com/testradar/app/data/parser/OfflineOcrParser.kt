@@ -7,6 +7,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.testradar.app.data.model.ParsedTestDraft
 import com.testradar.app.data.model.TestType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -40,7 +41,7 @@ object OfflineOcrParser {
         context: Context,
         uris: List<Uri>,
         referenceDate: LocalDate = LocalDate.now()
-    ): ParseResult = withContext(Dispatchers.Default) {
+    ): ParseResult = withContext(Dispatchers.IO) {
         if (uris.isEmpty()) {
             return@withContext ParseResult.Error("No screenshots provided.")
         }
@@ -49,11 +50,19 @@ object OfflineOcrParser {
         try {
             val allDrafts = mutableListOf<ParsedTestDraft>()
             for (uri in uris) {
-                val image = InputImage.fromFilePath(context, uri)
-                val visionText = recognizer.process(image).await()
-                allDrafts += parseRawText(visionText.text, referenceDate)
+                val bitmap = ScreenshotParserCoordinator.decodeSafeBitmap(context, uri, maxDim = 2048)
+                    ?: continue
+                try {
+                    val image = InputImage.fromBitmap(bitmap, 0)
+                    val visionText = recognizer.process(image).await()
+                    allDrafts += parseRawText(visionText.text, referenceDate)
+                } finally {
+                    bitmap.recycle()
+                }
             }
             ParseResult.Success(drafts = allDrafts, engineUsed = ParserEngine.OFFLINE_OCR)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ParseResult.Error("Offline OCR failed: ${e.localizedMessage ?: "Unable to read image."}")
         } finally {

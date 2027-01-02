@@ -56,10 +56,13 @@ class SecurityHardeningTest {
             dateIso = "2027-01-14",
             topic = "Funkcje\u0007\u0008"
         )
-        val ics = IcsExporter.buildIcs(listOf(item), AppSettings())
+        val ics = IcsExporter.buildIcs(
+            listOf(item),
+            AppSettings(language = com.testradar.app.data.model.AppLanguage.PL)
+        )
         assertFalse(ics.contains('\u0000'))
         assertFalse(ics.contains('\u0007'))
         assertFalse(ics.contains('\u0008'))
-        assertTrue(ics.contains("SUMMARY:Sprawdzian: Matematyka"))
+        assertTrue(ics.replace("\r\n ", "").contains("SUMMARY:Sprawdzian: Matematyka"))
     }
 }

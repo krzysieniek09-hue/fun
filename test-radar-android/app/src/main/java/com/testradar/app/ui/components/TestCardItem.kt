@@ -59,7 +59,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,15 +69,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import com.testradar.app.data.model.StudyCheckItem
 import com.testradar.app.data.model.StudyChecklistCodec
 import com.testradar.app.data.model.TestItem
 import com.testradar.app.ui.theme.appStrings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val polishDateLabelFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.forLanguageTag("pl-PL"))
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -97,9 +99,13 @@ fun TestCardItem(
     var newSubtopic by rememberSaveable(item.id) { mutableStateOf("") }
     val checklist = remember(item.checklistJson) { item.checklist() }
     val doneChecklistCount = remember(checklist) { checklist.count { it.done } }
-    val daysUntil = item.daysUntil(today)
+    val daysUntil = remember(item.dateIso, today) { item.daysUntil(today) }
     val cs = MaterialTheme.colorScheme
     val s = appStrings()
+    val dateFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("EEE, d MMM", s.locale) }
+    val formattedDate = remember(item.dateIso, dateFormatter) {
+        item.localDate()?.format(dateFormatter) ?: item.dateIso
+    }
     val haptics = LocalHapticFeedback.current
     val cardInteraction = remember { MutableInteractionSource() }
     val checkInteraction = remember { MutableInteractionSource() }
@@ -119,12 +125,11 @@ fun TestCardItem(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "checkFg"
     )
-    val studiedAlphaRaw by animateFloatAsState(
+    val studiedAlphaState = animateFloatAsState(
         targetValue = if (item.isStudied) 0.62f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "studiedAlpha"
     )
-    val studiedAlpha = ExpressiveMotion.clampUnitFloat(studiedAlphaRaw)
 
     val checkScale by animateFloatAsState(
         targetValue = if (item.isStudied) 1.08f else 1f,
@@ -148,8 +153,9 @@ fun TestCardItem(
         label = "eyebrowTint"
     )
 
-    val subjectIcon = CategoryIcons.iconForSubject(item.subject)
-    val typeIcon = CategoryIcons.iconForTestType(item.type)
+    val subjectIcon = remember(item.subject) { CategoryIcons.iconForSubject(item.subject) }
+    val typeIcon = remember(item.type) { CategoryIcons.iconForTestType(item.type) }
+    val typeLabel = s.testTypeLabel(item.type)
 
     Surface(
         modifier = modifier
@@ -189,23 +195,22 @@ fun TestCardItem(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .alpha(studiedAlpha)
+                        .graphicsLayer {
+                            alpha = ExpressiveMotion.clampUnitFloat(studiedAlphaState.value)
+                        }
                 ) {
-                    val formattedDate = item.localDate()
-                        ?.format(polishDateLabelFormatter)
-                        ?: item.dateIso
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = typeIcon,
-                            contentDescription = item.type.labelPl,
+                            contentDescription = null,
                             tint = eyebrowTint,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "${item.type.labelPl.uppercase()} • $formattedDate",
+                            text = "${typeLabel.uppercase(s.locale)} • $formattedDate",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = eyebrowTint,
                             maxLines = 1,
@@ -228,7 +233,7 @@ fun TestCardItem(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = subjectIcon,
-                                    contentDescription = item.subject,
+                                    contentDescription = null,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -279,20 +284,24 @@ fun TestCardItem(
 
                 Surface(
                     modifier = Modifier
-                        .size(40.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(44.dp)
                         .pressScale(checkInteraction, pressedScale = 0.84f)
                         .graphicsLayer {
                             scaleX = checkScale
                             scaleY = checkScale
                         }
                         .clip(CircleShape)
-                        .clickable(
+                        .toggleable(
+                            value = item.isStudied,
                             interactionSource = checkInteraction,
-                            indication = ripple()
-                        ) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleStudied(item)
-                        },
+                            indication = ripple(),
+                            role = Role.Checkbox,
+                            onValueChange = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleStudied(item)
+                            }
+                        ),
                     shape = CircleShape,
                     color = checkBg,
                     contentColor = checkFg
@@ -300,7 +309,7 @@ fun TestCardItem(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = if (item.isStudied) "Unmark studied" else "Mark studied",
+                            contentDescription = s.cdToggleStudied,
                             modifier = Modifier
                                 .size(20.dp)
                                 .graphicsLayer { rotationZ = checkRotation }
@@ -385,7 +394,7 @@ fun TestCardItem(
                                         contentColor = cs.onSecondaryContainer
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -410,14 +419,18 @@ fun TestCardItem(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            val updated = checklist.map {
-                                                if (it.id == check.id) it.copy(done = !it.done) else it
+                                        .toggleable(
+                                            value = check.done,
+                                            role = Role.Checkbox,
+                                            onValueChange = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val updated = checklist.map {
+                                                    if (it.id == check.id) it.copy(done = !it.done) else it
+                                                }
+                                                onUpdateChecklist(item, updated)
                                             }
-                                            onUpdateChecklist(item, updated)
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                        )
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     AnimatedContent(
@@ -451,15 +464,24 @@ fun TestCardItem(
                                             val updated = checklist.filterNot { it.id == check.id }
                                             onUpdateChecklist(item, updated)
                                         },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Remove subtopic",
+                                            contentDescription = s.cdRemoveSubtopic,
                                             tint = cs.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
+                                }
+                            }
+
+                            val addSubtopic = {
+                                val clean = newSubtopic.trim()
+                                if (clean.isNotEmpty()) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onUpdateChecklist(item, checklist + StudyCheckItem(text = clean))
+                                    newSubtopic = ""
                                 }
                             }
 
@@ -478,22 +500,17 @@ fun TestCardItem(
                                         )
                                     },
                                     singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { addSubtopic() }),
                                     shape = CircleShape,
                                     textStyle = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f)
                                 )
                                 FilledTonalIconButton(
-                                    onClick = {
-                                        val clean = newSubtopic.trim()
-                                        if (clean.isNotEmpty()) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onUpdateChecklist(item, checklist + StudyCheckItem(text = clean))
-                                            newSubtopic = ""
-                                        }
-                                    },
+                                    onClick = addSubtopic,
                                     enabled = newSubtopic.isNotBlank()
                                 ) {
-                                    Icon(Icons.Rounded.Add, contentDescription = s.add)
+                                    Icon(Icons.Rounded.Add, contentDescription = s.cdAddSubtopic)
                                 }
                             }
                         }
@@ -529,7 +546,7 @@ fun TestCardItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = s.editTest
+                                contentDescription = s.cdEditTest
                             )
                         }
 
@@ -542,7 +559,7 @@ fun TestCardItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete test"
+                                contentDescription = s.cdDeleteTest
                             )
                         }
                     }

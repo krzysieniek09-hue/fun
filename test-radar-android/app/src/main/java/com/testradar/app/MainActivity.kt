@@ -33,9 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.testradar.app.ui.TestRadarViewModel
+import com.testradar.app.ui.UiEffect
 import com.testradar.app.ui.components.AppTab
+import com.testradar.app.ui.components.ExpressiveMotion
 import com.testradar.app.ui.components.FloatingNavToolbar
 import com.testradar.app.ui.components.ParsingOverlay
 import com.testradar.app.ui.screens.DashboardScreen
@@ -44,6 +48,7 @@ import com.testradar.app.ui.screens.ReviewSheet
 import com.testradar.app.ui.screens.SettingsScreen
 import com.testradar.app.ui.theme.TestRadarTheme
 import com.testradar.app.ui.theme.stringsFor
+import com.testradar.app.util.IcsExporter
 import com.testradar.app.util.ShareIntentValidator
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +68,20 @@ class MainActivity : ComponentActivity() {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshToday()
+            }
+
+            LaunchedEffect(Unit) {
+                viewModel.effects.collect { effect ->
+                    when (effect) {
+                        is UiEffect.ShareIcsUri -> {
+                            IcsExporter.launchShareChooser(context, effect.uri, effect.isPolish)
+                        }
+                    }
+                }
+            }
 
             val photoPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = ShareIntentValidator.MAX_SHARED_IMAGES)
@@ -98,7 +117,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(state.snackbarMessage, state.canUndoDelete, state.canRetryOfflineOcr) {
+            LaunchedEffect(state.snackbarId) {
                 val msg = state.snackbarMessage ?: return@LaunchedEffect
                 val strings = stringsFor(state.settings.language)
                 val actionLabel = when {
@@ -156,8 +175,11 @@ class MainActivity : ComponentActivity() {
                             AnimatedContent(
                                 targetState = state.selectedTab,
                                 transitionSpec = {
-                                    com.testradar.app.ui.components.ExpressiveMotion.directionalHorizontalTransition(
-                                        forward = targetState.ordinal > initialState.ordinal,
+                                    ExpressiveMotion.directionalHorizontalTransition(
+                                        forward = ExpressiveMotion.directionalSlideDirection(
+                                            initialState.ordinal,
+                                            targetState.ordinal
+                                        ) >= 0,
                                         slideFraction = 7
                                     )
                                 },
@@ -173,8 +195,8 @@ class MainActivity : ComponentActivity() {
                                         onToggleStudied = viewModel::toggleStudied,
                                         onUpdateChecklist = viewModel::updateChecklist,
                                         onEditTest = viewModel::openEditModal,
-                                        onExportSingle = { item -> viewModel.exportSingleIcs(context, item) },
-                                        onExportAll = { viewModel.exportAllUpcomingIcs(context) },
+                                        onExportSingle = viewModel::exportSingleIcs,
+                                        onExportAll = viewModel::exportAllUpcomingIcs,
                                         onDeleteTest = viewModel::deleteTest,
                                         onAddOnDate = viewModel::openAddModalForDate,
                                         onScanScreenshots = launchPicker,
@@ -209,9 +231,9 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                             }
-                                            viewModel.sendTestNotification(context)
+                                            viewModel.sendTestNotification()
                                         },
-                                        onExportAllIcs = { viewModel.exportAllUpcomingIcs(context) },
+                                        onExportAllIcs = viewModel::exportAllUpcomingIcs,
                                         onClearPastTests = viewModel::clearPastTests,
                                         onClearAllTests = viewModel::clearAllTests
                                     )
@@ -266,6 +288,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        // Never re-process an old share/shortcut intent when launched from Recents
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+
         when (intent.action) {
             ACTION_QUICK_SCAN -> {
                 intent.action = null
@@ -287,7 +312,7 @@ class MainActivity : ComponentActivity() {
                 if (valid.isNotEmpty()) {
                     viewModel.parseScreenshots(valid)
                 } else if (uri != null) {
-                    viewModel.showMessage("Unsupported shared file — please share a screenshot image.")
+                    viewModel.showUnsupportedShareError(multiple = false)
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
@@ -302,7 +327,7 @@ class MainActivity : ComponentActivity() {
                 if (valid.isNotEmpty()) {
                     viewModel.parseScreenshots(valid)
                 } else if (raw.isNotEmpty()) {
-                    viewModel.showMessage("Unsupported shared files — please share screenshot images.")
+                    viewModel.showUnsupportedShareError(multiple = true)
                 }
             }
         }

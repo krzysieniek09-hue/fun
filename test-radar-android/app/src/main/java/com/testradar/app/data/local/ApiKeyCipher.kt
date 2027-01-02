@@ -1,7 +1,9 @@
 package com.testradar.app.data.local
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import android.util.Log
 import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.Cipher
@@ -19,6 +21,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object ApiKeyCipher {
 
+    private const val TAG = "ApiKeyCipher"
     internal const val PREFIX = "enc:v1:"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "testradar_gemini_api_key_aes256_gcm_v1"
@@ -27,18 +30,33 @@ object ApiKeyCipher {
 
     fun isEncrypted(storedValue: String): Boolean = storedValue.startsWith(PREFIX)
 
-    fun encrypt(plainText: String): String {
+    /**
+     * Encrypts [plainText] using the Android Keystore AES-256-GCM key.
+     * Returns `""` for blank input, or `null` if Android Keystore fails
+     * (never silently falls back to storing unencrypted plaintext).
+     */
+    @Synchronized
+    fun encryptOrNull(plainText: String): String? {
         val trimmed = plainText.trim()
         if (trimmed.isEmpty()) return ""
-        return runCatching {
+        return try {
             val key = getOrCreateKeystoreKey()
             encryptWithKey(trimmed, key)
-        }.getOrElse {
-            // Fallback only if Keystore is unavailable (e.g. broken OEM TEE); never crash UI
-            trimmed
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            Log.w(TAG, "Keystore key invalidated; regenerating key alias", e)
+            runCatching {
+                deleteKeystoreKey()
+                encryptWithKey(trimmed, getOrCreateKeystoreKey())
+            }.onFailure {
+                Log.e(TAG, "Failed to re-encrypt after key regeneration", it)
+            }.getOrNull()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Keystore encryption failed; refusing plaintext fallback", t)
+            null
         }
     }
 
+    @Synchronized
     fun decrypt(storedValue: String): String {
         if (storedValue.isBlank()) return ""
         if (!isEncrypted(storedValue)) {
@@ -47,6 +65,8 @@ object ApiKeyCipher {
         return runCatching {
             val key = getExistingKeystoreKey() ?: return ""
             decryptWithKey(storedValue, key)
+        }.onFailure {
+            Log.e(TAG, "Keystore decryption failed", it)
         }.getOrDefault("")
     }
 
@@ -76,12 +96,22 @@ object ApiKeyCipher {
         return String(plainBytes, Charsets.UTF_8).trim()
     }
 
+    @Synchronized
     private fun getExistingKeystoreKey(): SecretKey? {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val entry = ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
         return entry?.secretKey
     }
 
+    @Synchronized
+    private fun deleteKeystoreKey() {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (ks.containsAlias(KEY_ALIAS)) {
+            ks.deleteEntry(KEY_ALIAS)
+        }
+    }
+
+    @Synchronized
     private fun getOrCreateKeystoreKey(): SecretKey {
         getExistingKeystoreKey()?.let { return it }
         val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)

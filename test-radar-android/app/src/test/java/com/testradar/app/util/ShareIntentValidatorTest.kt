@@ -38,12 +38,13 @@ class ShareIntentValidatorTest {
             FakeUri("content", "/media/shot1.png", "image/png"), // duplicate
             FakeUri("content", "/media/shot2.jpg", "image/jpeg"),
             FakeUri("content", "/media/shot3.webp", "image/webp"),
-            FakeUri("content", "/media/shot4.png", null), // null mime allowed; validated at decode bounds
+            FakeUri("content", "/media/shot4.png", null), // null MIME rejected
             FakeUri("content", "/media/shot5.png", "image/png"),
             FakeUri("content", "/media/shot6.png", "image/png"),
             FakeUri("content", "/media/shot7.png", "image/png"),
             FakeUri("content", "/media/shot8.png", "image/png"),
-            FakeUri("content", "/media/shot9.png", "image/png") // exceeds cap of 8
+            FakeUri("content", "/media/shot9.png", "image/png"),
+            FakeUri("content", "/media/shot10.png", "image/png") // exceeds cap of 8
         )
 
         val valid = ShareIntentValidator.filterValid(
@@ -55,6 +56,7 @@ class ShareIntentValidatorTest {
 
         assertEquals(ShareIntentValidator.MAX_SHARED_IMAGES, valid.size)
         assertEquals("/media/shot1.png", valid.first().path)
-        assertEquals("/media/shot8.png", valid.last().path)
+        assertEquals("/media/shot9.png", valid.last().path)
+        assertFalse(valid.any { it.path == "/media/shot4.png" })
     }
 }

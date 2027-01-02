@@ -20,7 +20,7 @@ class TestRadarConverters {
 
 @Database(
     entities = [TestItem::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(TestRadarConverters::class)
@@ -34,6 +34,12 @@ abstract class TestRadarDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tests_dateIso` ON `tests` (`dateIso`)")
+            }
+        }
+
         @Volatile
         private var instance: TestRadarDatabase? = null
 
@@ -44,7 +50,7 @@ abstract class TestRadarDatabase : RoomDatabase() {
                     TestRadarDatabase::class.java,
                     "testradar.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

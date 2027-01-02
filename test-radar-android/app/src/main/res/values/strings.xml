@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TestRadar</string>
+    <string name="widget_upcoming_label">TestRadar — Upcoming List</string>
     <string name="widget_description">Shows your next 3 upcoming school tests with Material You badges and quick scan</string>
     <string name="widget_next_up_label">TestRadar — Next Up</string>
     <string name="widget_next_up_description">Compact Pixel card showing just your closest upcoming test and completion count</string>
     <string name="widget_progress_label">TestRadar — Study Progress</string>
     <string name="widget_progress_description">Tracks how many tests and checklist tasks you completed plus your next test</string>
+    <string name="widget_mark_studied">Mark studied</string>
     <string name="shortcut_scan_short">Scan Vulcan</string>
     <string name="shortcut_scan_long">Scan Vulcan Screenshot</string>
     <string name="shortcut_add_short">Add Test</string>

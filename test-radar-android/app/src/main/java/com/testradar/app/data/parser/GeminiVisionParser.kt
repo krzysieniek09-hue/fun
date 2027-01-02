@@ -1,6 +1,8 @@
 package com.testradar.app.data.parser
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -8,14 +10,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okhttp3.ResponseBody
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class EncodedImage(
     val mimeType: String,
@@ -28,16 +36,20 @@ sealed interface ApiKeyCheckResult {
 }
 
 class GeminiVisionParser(
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val httpClient: OkHttpClient = sharedHttpClient
 ) {
 
     companion object {
         private val MODEL_ID_REGEX = Regex("^[a-zA-Z0-9._-]{1,64}$")
         internal const val MAX_RESPONSE_BYTES = 1_048_576L // 1 MB safety cap
+
+        val sharedHttpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+                .build()
+        }
 
         fun isValidModelId(model: String): Boolean {
             return MODEL_ID_REGEX.matches(model) && !model.contains("..")
@@ -51,6 +63,23 @@ class GeminiVisionParser(
             val bytesToRead = minOf(buffer.size, maxBytes)
             return buffer.clone().readUtf8(bytesToRead)
         }
+    }
+
+    private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isActive) {
+                    cont.resume(response)
+                } else {
+                    response.close()
+                }
+            }
+        })
     }
 
     suspend fun testApiKey(
@@ -75,7 +104,7 @@ class GeminiVisionParser(
             .build()
 
         try {
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.newCall(request).awaitResponse().use { response ->
                 val body = readBoundedBody(response.body)
                 val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
                 if (response.isSuccessful) {
@@ -98,6 +127,8 @@ class GeminiVisionParser(
                 }
                 ApiKeyCheckResult.Error(GeminiResponseParser.mapHttpError(response.code, body).message)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ApiKeyCheckResult.Error(
                 "Network error: ${e.localizedMessage ?: "Check your internet connection."}"
@@ -105,19 +136,23 @@ class GeminiVisionParser(
         }
     }
 
-    private fun findWorkingModelOnKey(apiKey: String): String? {
+    private suspend fun findWorkingModelOnKey(apiKey: String): String? {
         val req = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=50")
             .addHeader("x-goog-api-key", apiKey)
             .get()
             .build()
-        return runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
+        return try {
+            httpClient.newCall(req).awaitResponse().use { resp ->
+                if (!resp.isSuccessful) return null
                 val body = readBoundedBody(resp.body)
                 GeminiResponseParser.pickBestAvailableModel(body)
             }
-        }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun parse(
@@ -140,7 +175,9 @@ class GeminiVisionParser(
             model.trim(),
             "gemini-helium",
             "gemini-3.5-flash-lite",
-            "gemini-3.8-flash"
+            "gemini-3.8-flash",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
         ).filter { isValidModelId(it) }.distinct()
 
         if (candidateModels.isEmpty()) {
@@ -159,7 +196,7 @@ class GeminiVisionParser(
                 .build()
 
             try {
-                httpClient.newCall(request).execute().use { response ->
+                httpClient.newCall(request).awaitResponse().use { response ->
                     val body = readBoundedBody(response.body)
                     if (response.isSuccessful) {
                         return@withContext GeminiResponseParser.parseApiResponse(body, referenceDate)
@@ -170,6 +207,8 @@ class GeminiVisionParser(
                         return@withContext lastError
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 return@withContext ParseResult.Error(
                     "Network error: ${e.localizedMessage ?: "Check your internet connection or use Offline OCR."}"

@@ -1,6 +1,8 @@
 package com.testradar.app.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -8,22 +10,24 @@ import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-enum class TestType(val labelPl: String) {
-    SPRAWDZIAN("Sprawdzian"),
-    KARTKOWKA("Kartkówka"),
-    PRACA_KLASOWA("Praca klasowa"),
-    ZADANIE_DOMOWE("Zadanie domowe"),
-    INNE("Inne");
+enum class TestType(val labelPl: String, val labelEn: String) {
+    SPRAWDZIAN("Sprawdzian", "Exam"),
+    KARTKOWKA("Kartkówka", "Quiz"),
+    PRACA_KLASOWA("Praca klasowa", "Major Test"),
+    ZADANIE_DOMOWE("Zadanie domowe", "Homework"),
+    INNE("Inne", "Other");
+
+    fun label(isPolish: Boolean): String = if (isPolish) labelPl else labelEn
 
     companion object {
         fun fromRaw(raw: String?): TestType {
             if (raw.isNullOrBlank()) return SPRAWDZIAN
             val normalized = raw.trim().lowercase()
             return when {
-                normalized.contains("kartk") -> KARTKOWKA
-                normalized.contains("klasow") -> PRACA_KLASOWA
-                normalized.contains("zadan") || normalized.contains("domow") || normalized.contains("praca domowa") -> ZADANIE_DOMOWE
-                normalized.contains("sprawdz") || normalized.contains("test") || normalized.contains("egzamin") -> SPRAWDZIAN
+                normalized.contains("kartk") || normalized.contains("quiz") -> KARTKOWKA
+                normalized.contains("klasow") || normalized.contains("major") -> PRACA_KLASOWA
+                normalized.contains("zadan") || normalized.contains("domow") || normalized.contains("praca domowa") || normalized.contains("homework") -> ZADANIE_DOMOWE
+                normalized.contains("sprawdz") || normalized.contains("test") || normalized.contains("egzamin") || normalized.contains("exam") -> SPRAWDZIAN
                 else -> INNE
             }
         }
@@ -70,7 +74,10 @@ object StudyChecklistCodec {
     }
 }
 
-@Entity(tableName = "tests")
+@Entity(
+    tableName = "tests",
+    indices = [Index(value = ["dateIso"])]
+)
 data class TestItem(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
@@ -80,6 +87,7 @@ data class TestItem(
     val topic: String = "",
     val isStudied: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'[]'")
     val checklistJson: String = "[]"
 ) {
     fun localDate(): LocalDate? = runCatching { LocalDate.parse(dateIso) }.getOrNull()

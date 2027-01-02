@@ -55,15 +55,13 @@ import com.testradar.app.ui.components.animateSafeCornerDpAsState
 import com.testradar.app.ui.components.pressScale
 import com.testradar.app.ui.components.stackedItemShape
 import com.testradar.app.ui.components.urgencyContainerColors
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val plLocale = Locale.forLanguageTag("pl-PL")
-private val monthTitleFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", plLocale)
-private val selectedDayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", plLocale)
-private val polishWeekdaysShort = listOf("PN", "WT", "ŚR", "CZ", "PT", "SO", "ND")
 
 object MonthlyCalendarGrid {
     /**
@@ -100,12 +98,20 @@ fun MonthlyCalendarView(
     modifier: Modifier = Modifier
 ) {
     val currentMonth = remember(today) { YearMonth.from(today) }
-    var visibleMonth by remember { mutableStateOf(currentMonth) }
-    var selectedDate by remember { mutableStateOf(today) }
+    var visibleMonthStr by rememberSaveable { mutableStateOf(currentMonth.toString()) }
+    var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
+    val visibleMonth = remember(visibleMonthStr, currentMonth) {
+        runCatching { YearMonth.parse(visibleMonthStr) }.getOrDefault(currentMonth)
+    }
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
 
     val testsByDate = remember(tests) { tests.groupBy { it.dateIso } }
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
+    val monthTitleFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("LLLL yyyy", s.locale) }
+    val selectedDayFormatter = remember(s.locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", s.locale) }
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -128,15 +134,16 @@ fun MonthlyCalendarView(
                     FilledTonalIconButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            visibleMonth = visibleMonth.minusMonths(1)
-                            if (YearMonth.from(selectedDate) != visibleMonth) {
-                                selectedDate = visibleMonth.atDay(1)
+                            val prev = visibleMonth.minusMonths(1)
+                            visibleMonthStr = prev.toString()
+                            if (YearMonth.from(selectedDate) != prev) {
+                                selectedDateIso = prev.atDay(1).toString()
                             }
                         },
                         interactionSource = prevInteraction,
                         modifier = Modifier.pressScale(prevInteraction, pressedScale = 0.88f)
                     ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous month")
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = s.cdPreviousMonth)
                     }
 
                     AnimatedContent(
@@ -149,14 +156,16 @@ fun MonthlyCalendarView(
                         },
                         label = "monthTitleTransition"
                     ) { month ->
-                        val monthTestCount = tests.count { item ->
-                            val d = item.localDate() ?: return@count false
-                            d.year == month.year && d.month == month.month
+                        val monthTestCount = remember(tests, month) {
+                            tests.count { item ->
+                                val d = item.localDate() ?: return@count false
+                                d.year == month.year && d.month == month.month
+                            }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val title = month.atDay(1)
                                 .format(monthTitleFormatter)
-                                .replaceFirstChar { it.titlecase(plLocale) }
+                                .replaceFirstChar { it.titlecase(s.locale) }
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleLarge,
@@ -174,11 +183,12 @@ fun MonthlyCalendarView(
                                 if (month != currentMonth) {
                                     Surface(
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(CircleShape)
                                             .clickable {
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                visibleMonth = currentMonth
-                                                selectedDate = today
+                                                visibleMonthStr = currentMonth.toString()
+                                                selectedDateIso = today.toString()
                                             },
                                         shape = CircleShape,
                                         color = cs.secondaryContainer,
@@ -187,7 +197,7 @@ fun MonthlyCalendarView(
                                         Text(
                                             text = s.today,
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
                                 }
@@ -199,15 +209,16 @@ fun MonthlyCalendarView(
                     FilledTonalIconButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            visibleMonth = visibleMonth.plusMonths(1)
-                            if (YearMonth.from(selectedDate) != visibleMonth) {
-                                selectedDate = visibleMonth.atDay(1)
+                            val next = visibleMonth.plusMonths(1)
+                            visibleMonthStr = next.toString()
+                            if (YearMonth.from(selectedDate) != next) {
+                                selectedDateIso = next.atDay(1).toString()
                             }
                         },
                         interactionSource = nextInteraction,
                         modifier = Modifier.pressScale(nextInteraction, pressedScale = 0.88f)
                     ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next month")
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = s.cdNextMonth)
                     }
                 }
 
@@ -218,7 +229,7 @@ fun MonthlyCalendarView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    polishWeekdaysShort.forEachIndexed { idx, label ->
+                    s.weekdaysShort.forEachIndexed { idx, label ->
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
@@ -301,13 +312,16 @@ fun MonthlyCalendarView(
                                                     scaleY = selectedScale
                                                 }
                                                 .clip(RoundedCornerShape(radius))
-                                                .clickable(
+                                                .selectable(
+                                                    selected = isSelected,
                                                     interactionSource = cellInteraction,
-                                                    indication = ripple()
-                                                ) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    selectedDate = day
-                                                },
+                                                    indication = ripple(),
+                                                    role = Role.Tab,
+                                                    onClick = {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        selectedDateIso = day.toString()
+                                                    }
+                                                ),
                                             shape = RoundedCornerShape(radius),
                                             color = bg,
                                             contentColor = fg
@@ -365,7 +379,7 @@ fun MonthlyCalendarView(
         ) {
             Text(
                 text = selectedDate.format(selectedDayFormatter)
-                    .replaceFirstChar { it.titlecase(plLocale) },
+                    .replaceFirstChar { it.titlecase(s.locale) },
                 style = MaterialTheme.typography.titleMedium,
                 color = cs.onSurface
             )

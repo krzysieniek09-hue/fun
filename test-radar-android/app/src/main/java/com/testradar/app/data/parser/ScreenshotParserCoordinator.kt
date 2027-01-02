@@ -63,52 +63,74 @@ class ScreenshotParserCoordinator(
         }
 
     private fun encodeSingleImage(uri: Uri): EncodedImage? {
-        return runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
-            }
-
-            // Reject non-image files or decompression bombs (> 100 megapixels)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            val totalPixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
-            if (totalPixels > 100_000_000L) return null
-
-            // Downscale very large screenshots to max ~1600px longest side for fast, sharp vision parsing
-            val maxDim = 1600
-            var sampleSize = 1
-            val longest = maxOf(bounds.outWidth, bounds.outHeight)
-            while (longest / sampleSize > maxDim * 2) {
-                sampleSize *= 2
-            }
-
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOpts)
-            } ?: return null
-
-            val scaled = scaleBitmapIfNeeded(bitmap, maxDim)
+        val scaled = decodeSafeBitmap(context, uri, maxDim = 1600) ?: return null
+        return try {
             val baos = ByteArrayOutputStream()
             scaled.compress(Bitmap.CompressFormat.JPEG, 86, baos)
-            if (scaled !== bitmap) scaled.recycle()
-            bitmap.recycle()
-
             val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
             EncodedImage(mimeType = "image/jpeg", base64Data = b64)
-        }.getOrNull()
+        } catch (_: Exception) {
+            null
+        } finally {
+            scaled.recycle()
+        }
     }
 
-    private fun scaleBitmapIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {
-        val w = bitmap.width
-        val h = bitmap.height
-        val longest = maxOf(w, h)
-        if (longest <= maxDim) return bitmap
-        val ratio = maxDim.toFloat() / longest.toFloat()
-        return Bitmap.createScaledBitmap(
-            bitmap,
-            (w * ratio).toInt().coerceAtLeast(1),
-            (h * ratio).toInt().coerceAtLeast(1),
-            true
-        )
+    companion object {
+        private const val MAX_PIXELS = 100_000_000L
+
+        /**
+         * Safely decodes an image URI with decompression-bomb protection (>100 MP rejected)
+         * and downscales so the longest side does not exceed [maxDim].
+         * Caller is responsible for recycling the returned [Bitmap].
+         */
+        internal fun decodeSafeBitmap(context: Context, uri: Uri, maxDim: Int = 1600): Bitmap? {
+            return runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+                val totalPixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+                if (totalPixels > MAX_PIXELS) return null
+
+                var sampleSize = 1
+                val longest = maxOf(bounds.outWidth, bounds.outHeight)
+                while (longest / sampleSize > maxDim * 2) {
+                    sampleSize *= 2
+                }
+
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, decodeOpts)
+                } ?: return null
+
+                try {
+                    val scaled = scaleBitmapIfNeeded(decoded, maxDim)
+                    if (scaled !== decoded) {
+                        decoded.recycle()
+                    }
+                    scaled
+                } catch (t: Throwable) {
+                    decoded.recycle()
+                    throw t
+                }
+            }.getOrNull()
+        }
+
+        private fun scaleBitmapIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {
+            val w = bitmap.width
+            val h = bitmap.height
+            val longest = maxOf(w, h)
+            if (longest <= maxDim) return bitmap
+            val ratio = maxDim.toFloat() / longest.toFloat()
+            return Bitmap.createScaledBitmap(
+                bitmap,
+                (w * ratio).toInt().coerceAtLeast(1),
+                (h * ratio).toInt().coerceAtLeast(1),
+                true
+            )
+        }
     }
 }

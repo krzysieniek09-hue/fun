@@ -35,6 +35,9 @@ interface TestDao {
     @Query("DELETE FROM tests WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM tests WHERE dateIso < :todayIso")
+    suspend fun deletePastTests(todayIso: String): Int
+
     @Query("DELETE FROM tests")
     suspend fun deleteAll()
 }

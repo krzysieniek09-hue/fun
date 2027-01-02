@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_next_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="15dp">
+    android:padding="15dp"
+    tools:targetApi="s">
 
     <!-- Top asymmetric Google Pixel row: Expressive scalloped cookie left, completion pill + actions right -->
     <LinearLayout
@@ -67,11 +69,11 @@
 
                 <ImageView
                     android:id="@+id/widget_next_done_btn"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/widget_check_btn_bg"
-                    android:contentDescription="Mark studied"
+                    android:contentDescription="@string/widget_mark_studied"
                     android:padding="6dp"
                     android:src="@drawable/ic_widget_check" />
 

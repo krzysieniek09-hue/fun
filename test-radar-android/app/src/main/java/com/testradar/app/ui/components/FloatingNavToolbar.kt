@@ -2,6 +2,7 @@ package com.testradar.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -11,8 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,10 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
@@ -42,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,16 +50,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class AppTab {
     SCHEDULE,
@@ -112,6 +115,7 @@ fun FloatingNavToolbar(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+    val s = com.testradar.app.ui.theme.appStrings()
     val haptics = LocalHapticFeedback.current
     val fabInteraction = remember { MutableInteractionSource() }
     val addInteraction = remember { MutableInteractionSource() }
@@ -143,7 +147,7 @@ fun FloatingNavToolbar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DocumentScanner,
-                        contentDescription = "Scan Vulcan screenshots",
+                        contentDescription = s.cdScanScreenshots,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -166,7 +170,7 @@ fun FloatingNavToolbar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
-                    contentDescription = "Add test manually",
+                    contentDescription = s.cdAddTest,
                     tint = cs.onSurfaceVariant
                 )
             }
@@ -182,55 +186,57 @@ private fun FluidToolbarTabGroup(
 ) {
     val cs = MaterialTheme.colorScheme
     val s = com.testradar.app.ui.theme.appStrings()
-    val density = LocalDensity.current
 
     val tabBounds = remember { mutableStateMapOf<AppTab, TabBoundsPx>() }
-    var lastSelectedTab by remember { mutableStateOf(selectedTab) }
-    var movingRight by remember { mutableStateOf(true) }
+    val activeBounds = tabBounds[selectedTab]
+    val leftAnim = remember { Animatable(0f) }
+    val rightAnim = remember { Animatable(0f) }
+    var hasSnapped by remember { mutableStateOf(false) }
 
-    if (selectedTab != lastSelectedTab) {
-        movingRight = selectedTab.ordinal > lastSelectedTab.ordinal
-        lastSelectedTab = selectedTab
+    LaunchedEffect(selectedTab, activeBounds) {
+        val target = activeBounds ?: return@LaunchedEffect
+        if (target.width <= 0f) return@LaunchedEffect
+        if (!hasSnapped) {
+            leftAnim.snapTo(target.left)
+            rightAnim.snapTo(target.right)
+            hasSnapped = true
+        } else {
+            val movingRight = target.left >= leftAnim.value
+            val (leftStiffness, rightStiffness) = FluidTabIndicatorMath.edgeStiffnesses(movingRight)
+            launch {
+                leftAnim.animateTo(
+                    targetValue = target.left,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = leftStiffness)
+                )
+            }
+            launch {
+                rightAnim.animateTo(
+                    targetValue = target.right,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = rightStiffness)
+                )
+            }
+        }
     }
 
-    val activeBounds = tabBounds[selectedTab]
-    val (leftStiffness, rightStiffness) = FluidTabIndicatorMath.edgeStiffnesses(movingRight)
-
-    val animatedLeft by animateFloatAsState(
-        targetValue = activeBounds?.left ?: 0f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = leftStiffness
-        ),
-        label = "fluidTabLeft"
-    )
-    val animatedRight by animateFloatAsState(
-        targetValue = activeBounds?.right ?: 0f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = rightStiffness
-        ),
-        label = "fluidTabRight"
-    )
+    val pillColor = cs.secondaryContainer
 
     Box(
-        modifier = Modifier.height(44.dp),
+        modifier = Modifier
+            .height(44.dp)
+            .drawBehind {
+                if (hasSnapped) {
+                    val rect = FluidTabIndicatorMath.safeIndicatorRect(leftAnim.value, rightAnim.value)
+                    val radius = size.height / 2f
+                    drawRoundRect(
+                        color = pillColor,
+                        topLeft = Offset(rect.left, 0f),
+                        size = Size(rect.width, size.height),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+                }
+            },
         contentAlignment = Alignment.CenterStart
     ) {
-        // Shared fluid elastic-stretch indicator pill gliding smoothly behind both tabs
-        if (activeBounds != null && activeBounds.width > 0f) {
-            val rect = FluidTabIndicatorMath.safeIndicatorRect(animatedLeft, animatedRight)
-            val widthDp = with(density) { rect.width.toDp() }
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(rect.left.roundToInt(), 0) }
-                    .width(widthDp)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cs.secondaryContainer)
-            )
-        }
-
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -240,7 +246,9 @@ private fun FluidToolbarTabGroup(
                 selectedIcon = Icons.AutoMirrored.Rounded.EventNote,
                 unselectedIcon = Icons.AutoMirrored.Outlined.EventNote,
                 rotateOnSelect = false,
-                onMeasured = { bounds -> tabBounds[AppTab.SCHEDULE] = bounds },
+                onMeasured = { bounds ->
+                    if (tabBounds[AppTab.SCHEDULE] != bounds) tabBounds[AppTab.SCHEDULE] = bounds
+                },
                 onClick = { onSelectTab(AppTab.SCHEDULE) }
             )
             Spacer(Modifier.width(4.dp))
@@ -250,7 +258,9 @@ private fun FluidToolbarTabGroup(
                 selectedIcon = Icons.Rounded.Settings,
                 unselectedIcon = Icons.Outlined.Settings,
                 rotateOnSelect = true,
-                onMeasured = { bounds -> tabBounds[AppTab.SETTINGS] = bounds },
+                onMeasured = { bounds ->
+                    if (tabBounds[AppTab.SETTINGS] != bounds) tabBounds[AppTab.SETTINGS] = bounds
+                },
                 onClick = { onSelectTab(AppTab.SETTINGS) }
             )
         }
@@ -304,9 +314,11 @@ private fun ToolbarTabItem(
             }
             .pressScale(interactionSource, pressedScale = 0.94f)
             .clip(RoundedCornerShape(22.dp))
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true),
+                role = Role.Tab,
                 onClick = onClick
             )
             .padding(horizontal = 16.dp),
@@ -328,7 +340,7 @@ private fun ToolbarTabItem(
             ) { isSelected ->
                 Icon(
                     imageVector = if (isSelected) selectedIcon else unselectedIcon,
-                    contentDescription = label,
+                    contentDescription = null,
                     tint = fg,
                     modifier = Modifier
                         .size(20.dp)

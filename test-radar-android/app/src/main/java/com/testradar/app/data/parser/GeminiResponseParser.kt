@@ -79,7 +79,7 @@ object GeminiResponseParser {
 
         val arrayElem: JsonArray = when (payloadElem) {
             is JsonArray -> payloadElem
-            is JsonObject -> payloadElem["tests"]?.jsonArray ?: JsonArray(emptyList())
+            is JsonObject -> payloadElem["tests"] as? JsonArray ?: JsonArray(emptyList())
             else -> return ParseResult.Error("Unexpected Gemini JSON format.")
         }
 
@@ -122,14 +122,15 @@ object GeminiResponseParser {
     }
 
     fun pickBestAvailableModel(modelsListJson: String): String? {
-        val root = runCatching { lenientJson.parseToJsonElement(modelsListJson).jsonObject }.getOrNull()
+        val root = runCatching { lenientJson.parseToJsonElement(modelsListJson) as? JsonObject }.getOrNull()
             ?: return null
-        val models = root["models"]?.jsonArray ?: return null
+        val models = root["models"] as? JsonArray ?: return null
         val supported = models.mapNotNull { elem ->
-            val obj = runCatching { elem.jsonObject }.getOrNull() ?: return@mapNotNull null
-            val name = obj["name"]?.jsonPrimitive?.contentOrNull?.removePrefix("models/") ?: return@mapNotNull null
-            val methods = obj["supportedGenerationMethods"]?.jsonArray
-                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            val name = (obj["name"] as? kotlinx.serialization.json.JsonPrimitive)
+                ?.contentOrNull?.removePrefix("models/") ?: return@mapNotNull null
+            val methods = (obj["supportedGenerationMethods"] as? JsonArray)
+                ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull }
                 .orEmpty()
             if ("generateContent" in methods) name else null
         }

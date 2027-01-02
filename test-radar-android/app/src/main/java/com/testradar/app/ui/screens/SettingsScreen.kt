@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -130,11 +131,18 @@ fun SettingsScreen(
     val haptics = LocalHapticFeedback.current
 
     var apiKeyDraft by remember { mutableStateOf(settings.geminiApiKey) }
-    var apiKeyInitialized by remember { mutableStateOf(false) }
+    var lastSavedApiKey by remember { mutableStateOf(settings.geminiApiKey) }
     LaunchedEffect(settings.geminiApiKey) {
-        if (!apiKeyInitialized && settings.geminiApiKey.isNotEmpty()) {
+        if (settings.geminiApiKey != lastSavedApiKey) {
             apiKeyDraft = settings.geminiApiKey
-            apiKeyInitialized = true
+            lastSavedApiKey = settings.geminiApiKey
+        }
+    }
+    LaunchedEffect(apiKeyDraft) {
+        if (apiKeyDraft != lastSavedApiKey) {
+            kotlinx.coroutines.delay(500L)
+            lastSavedApiKey = apiKeyDraft
+            onSetApiKey(apiKeyDraft)
         }
     }
     var showKey by remember { mutableStateOf(false) }
@@ -368,20 +376,29 @@ fun SettingsScreen(
 
                         OutlinedTextField(
                             value = apiKeyDraft,
-                            onValueChange = {
-                                apiKeyDraft = it
-                                apiKeyInitialized = true
-                                onSetApiKey(it)
-                            },
+                            onValueChange = { apiKeyDraft = it },
                             label = { Text(s.geminiKeyFieldLabel) },
                             placeholder = { Text("AIza...") },
                             singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                                autoCorrectEnabled = false,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                            ),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                onDone = {
+                                    if (apiKeyDraft != lastSavedApiKey) {
+                                        lastSavedApiKey = apiKeyDraft
+                                        onSetApiKey(apiKeyDraft)
+                                    }
+                                }
+                            ),
                             visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
                                 IconButton(onClick = { showKey = !showKey }) {
                                     Icon(
                                         imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = if (showKey) "Hide key" else "Show key"
+                                        contentDescription = s.cdToggleKeyVisibility
                                     )
                                 }
                             },
@@ -392,6 +409,10 @@ fun SettingsScreen(
                         FilledTonalButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (apiKeyDraft != lastSavedApiKey) {
+                                    lastSavedApiKey = apiKeyDraft
+                                    onSetApiKey(apiKeyDraft)
+                                }
                                 onTestApiKey()
                             },
                             enabled = apiKeyDraft.isNotBlank() && apiKeyTestState !is ApiKeyTestState.Testing,
@@ -655,7 +676,7 @@ fun SettingsScreen(
 
         // Group 4: Data & Cleanup
         item(key = "cleanup_group") {
-            var showConfirmClear by remember { mutableStateOf(false) }
+            var showConfirmClear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PixelSectionHeader(s.sectionCleanup)
@@ -839,8 +860,10 @@ private fun PixelPaletteSwatch(
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val s = appStrings()
+    val darkTheme = com.testradar.app.ui.theme.LocalDarkTheme.current
     val interactionSource = remember { MutableInteractionSource() }
-    val previewScheme = remember(seed) { ColorPalettes.schemeFor(seed, darkTheme = true) }
+    val previewScheme = remember(seed, darkTheme) { ColorPalettes.schemeFor(seed, darkTheme = darkTheme) }
     val topHalf: Color = if (seed == ColorSeed.DYNAMIC) cs.primary else previewScheme.primary
     val bottomLeft: Color = if (seed == ColorSeed.DYNAMIC) cs.secondaryContainer else previewScheme.secondaryContainer
     val bottomRight: Color = if (seed == ColorSeed.DYNAMIC) cs.tertiaryContainer else previewScheme.tertiaryContainer
@@ -855,9 +878,11 @@ private fun PixelPaletteSwatch(
         modifier = Modifier
             .pressScale(interactionSource, pressedScale = 0.90f)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = androidx.compose.ui.semantics.Role.RadioButton,
                 onClick = onClick
             )
             .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -901,7 +926,7 @@ private fun PixelPaletteSwatch(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Selected",
+                            contentDescription = null,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -910,7 +935,7 @@ private fun PixelPaletteSwatch(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = seed.label,
+            text = s.colorSeedLabel(seed),
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) cs.primary else cs.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
