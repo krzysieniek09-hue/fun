@@ -38,12 +38,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
@@ -52,8 +54,10 @@ import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -120,8 +124,12 @@ fun SettingsScreen(
     onSetRemindersEnabled: (Boolean) -> Unit,
     onToggleReminderOffset: (Int) -> Unit,
     onSetReminderTime: (Int, Int) -> Unit,
+    onSetMorningBriefingEnabled: (Boolean) -> Unit,
+    onSetMorningBriefingTime: (Int, Int) -> Unit,
     onSendTestNotification: () -> Unit,
     onExportAllIcs: () -> Unit,
+    onExportBackupJson: () -> Unit,
+    onImportBackupJson: () -> Unit,
     onClearPastTests: () -> Unit,
     onClearAllTests: () -> Unit,
     modifier: Modifier = Modifier
@@ -541,7 +549,7 @@ fun SettingsScreen(
                 PixelSectionHeader(s.sectionReminders)
 
                 Surface(
-                    shape = stackedItemShape(0, 3),
+                    shape = stackedItemShape(0, 4),
                     color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -570,7 +578,7 @@ fun SettingsScreen(
                 }
 
                 Surface(
-                    shape = stackedItemShape(1, 3),
+                    shape = stackedItemShape(1, 4),
                     color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -642,8 +650,76 @@ fun SettingsScreen(
                     }
                 }
 
+                // Row 2: Morning Daily Briefing
                 Surface(
-                    shape = stackedItemShape(2, 3),
+                    shape = stackedItemShape(2, 4),
+                    color = cs.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                PixelRowHeader(
+                                    icon = Icons.Rounded.WbSunny,
+                                    title = s.morningBriefingTitle,
+                                    subtitle = s.morningBriefingSubtitle
+                                )
+                            }
+                            PixelSwitch(
+                                checked = settings.morningBriefingEnabled,
+                                onCheckedChange = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSetMorningBriefingEnabled(it)
+                                }
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = settings.morningBriefingEnabled,
+                            enter = expandVertically(
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                            ) + fadeIn(tween(160)),
+                            exit = shrinkVertically() + fadeOut(tween(110))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple(7, 0, "07:00"),
+                                    Triple(7, 30, "07:30"),
+                                    Triple(8, 0, "08:00"),
+                                    Triple(8, 30, "08:30")
+                                ).forEach { (hour, minute, label) ->
+                                    FilterChip(
+                                        selected = settings.morningBriefingHour == hour &&
+                                            settings.morningBriefingMinute == minute,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSetMorningBriefingTime(hour, minute)
+                                        },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Row 3: Calendar export (.ics)
+                Surface(
+                    shape = stackedItemShape(3, 4),
                     color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -681,8 +757,71 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PixelSectionHeader(s.sectionCleanup)
 
+                // Row 0: JSON Backup & Restore
                 Surface(
-                    shape = stackedItemShape(0, 2),
+                    shape = stackedItemShape(0, 3),
+                    color = cs.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PixelRowHeader(
+                            icon = Icons.Rounded.Backup,
+                            title = s.backupRestoreTitle,
+                            subtitle = s.backupRestoreSubtitle
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExportBackupJson()
+                                },
+                                enabled = totalTestsCount > 0,
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Upload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(s.exportBackupJson, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onImportBackupJson()
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(s.importBackupJson, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+
+                // Row 1: Clear past tests
+                Surface(
+                    shape = stackedItemShape(1, 3),
                     color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -713,8 +852,9 @@ fun SettingsScreen(
                     }
                 }
 
+                // Row 2: Clear all tests
                 Surface(
-                    shape = stackedItemShape(1, 2),
+                    shape = stackedItemShape(2, 3),
                     color = cs.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {

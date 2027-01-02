@@ -201,5 +201,97 @@ object ReminderScheduler {
         }
 
         prefs.edit().putStringSet(KEY_CODES, newCodes).apply()
+        syncMorningBriefing(context, settings, now)
     }
+
+    @Synchronized
+    fun syncMorningBriefing(
+        context: Context,
+        settings: AppSettings,
+        now: ZonedDateTime = ZonedDateTime.now()
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderReceiver.ACTION_MORNING_BRIEFING
+        }
+        val existingPi = PendingIntent.getBroadcast(
+            context,
+            MORNING_BRIEFING_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (!settings.remindersEnabled || !settings.morningBriefingEnabled) {
+            if (existingPi != null) {
+                alarmManager.cancel(existingPi)
+                existingPi.cancel()
+            }
+            return
+        }
+
+        val triggerAtMillis = ReminderCalculator.computeNextMorningBriefingMillis(
+            hour = settings.morningBriefingHour,
+            minute = settings.morningBriefingMinute,
+            now = now
+        )
+        val pi = PendingIntent.getBroadcast(
+            context,
+            MORNING_BRIEFING_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleAlarmCompat(alarmManager, triggerAtMillis, pi)
+    }
+
+    fun scheduleSnooze(
+        context: Context,
+        testId: Long,
+        subject: String,
+        type: String,
+        topic: String,
+        offsetDays: Int,
+        isPolish: Boolean,
+        delayMillis: Long = SNOOZE_DELAY_MILLIS
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val snoozeIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = SCHEDULE_ACTION
+            putExtra(ReminderReceiver.EXTRA_TEST_ID, testId)
+            putExtra(ReminderReceiver.EXTRA_SUBJECT, subject)
+            putExtra(ReminderReceiver.EXTRA_TYPE, type)
+            putExtra(ReminderReceiver.EXTRA_TOPIC, topic)
+            putExtra(ReminderReceiver.EXTRA_OFFSET_DAYS, offsetDays)
+            putExtra(ReminderReceiver.EXTRA_IS_POLISH, isPolish)
+        }
+        val requestCode = ReminderCalculator.requestCodeFor(testId, offsetDays) xor 0x2000_0000
+        val pi = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            snoozeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleAlarmCompat(alarmManager, System.currentTimeMillis() + delayMillis, pi)
+    }
+
+    private fun scheduleAlarmCompat(
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        pi: PendingIntent
+    ) {
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        val scheduledExact = if (canExact) {
+            runCatching {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }.isSuccess
+        } else {
+            false
+        }
+        if (!scheduledExact) {
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
+        }
+    }
+
+    internal const val MORNING_BRIEFING_REQUEST_CODE = 999_050
+    internal const val SNOOZE_DELAY_MILLIS = 2L * 60L * 60L * 1000L // 2 hours
 }

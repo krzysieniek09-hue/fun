@@ -79,6 +79,15 @@ class MainActivity : ComponentActivity() {
                         is UiEffect.ShareIcsUri -> {
                             IcsExporter.launchShareChooser(context, effect.uri, effect.isPolish)
                         }
+                        is UiEffect.SharePlainText -> {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, effect.text)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(sendIntent, effect.chooserTitle))
+                            }
+                        }
                     }
                 }
             }
@@ -89,6 +98,18 @@ class MainActivity : ComponentActivity() {
                 if (uris.isNotEmpty()) {
                     viewModel.parseScreenshots(uris)
                 }
+            }
+
+            val backupExportLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json")
+            ) { uri ->
+                if (uri != null) viewModel.exportBackupToUri(uri)
+            }
+
+            val backupImportLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) viewModel.importBackupFromUri(uri)
             }
 
             val notificationPermLauncher = rememberLauncherForActivityResult(
@@ -192,6 +213,9 @@ class MainActivity : ComponentActivity() {
                                         onSetSearchQuery = viewModel::setSearchQuery,
                                         onSelectSubject = viewModel::selectSubjectFilter,
                                         onToggleHideStudied = viewModel::toggleHideStudied,
+                                        onToggleHighPriority = viewModel::toggleHighPriorityFilter,
+                                        onOpenStats = viewModel::openStatsSheet,
+                                        onShareClassChat = viewModel::shareScheduleToClassChat,
                                         onToggleStudied = viewModel::toggleStudied,
                                         onUpdateChecklist = viewModel::updateChecklist,
                                         onEditTest = viewModel::openEditModal,
@@ -224,6 +248,16 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onToggleReminderOffset = viewModel::toggleReminderOffset,
                                         onSetReminderTime = viewModel::setReminderTime,
+                                        onSetMorningBriefingEnabled = { enabled ->
+                                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                                != PackageManager.PERMISSION_GRANTED
+                                            ) {
+                                                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                            viewModel.setMorningBriefingEnabled(enabled)
+                                        },
+                                        onSetMorningBriefingTime = viewModel::setMorningBriefingTime,
                                         onSendTestNotification = {
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
@@ -234,6 +268,12 @@ class MainActivity : ComponentActivity() {
                                             viewModel.sendTestNotification()
                                         },
                                         onExportAllIcs = viewModel::exportAllUpcomingIcs,
+                                        onExportBackupJson = {
+                                            backupExportLauncher.launch("testradar_backup_${state.today}.json")
+                                        },
+                                        onImportBackupJson = {
+                                            backupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                        },
                                         onClearPastTests = viewModel::clearPastTests,
                                         onClearAllTests = viewModel::clearAllTests
                                     )
@@ -268,6 +308,14 @@ class MainActivity : ComponentActivity() {
                             prefillDateIso = state.prefillDateIso,
                             onSave = viewModel::saveTestItem,
                             onDismiss = viewModel::dismissEditModal
+                        )
+                    }
+
+                    if (state.showStatsSheet) {
+                        com.testradar.app.ui.screens.StudyStatsSheet(
+                            tests = state.tests,
+                            today = state.today,
+                            onDismiss = viewModel::dismissStatsSheet
                         )
                     }
 

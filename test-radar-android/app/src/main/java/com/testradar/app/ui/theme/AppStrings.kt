@@ -151,9 +151,32 @@ data class AppStrings(
     val cdAddSubtopic: String,
     val cdToggleKeyVisibility: String,
     val cdToggleStudied: String,
-    val cdClose: String
+    val cdClose: String,
+
+    // v1.8.0: Priority, Class Chat, Stats, Backup, Morning Briefing & Custom Reminders
+    val priorityLabel: String,
+    val hardOnlyFilter: String,
+    val shareClassChat: String,
+    val cdShareClassChat: String,
+    val statsTitle: String,
+    val cdOpenStats: String,
+    val streakLabel: String,
+    val streakDays: (Int) -> String,
+    val busiestWeekLabel: String,
+    val checklistRateLabel: String,
+    val bySubjectLabel: String,
+    val backupRestoreTitle: String,
+    val backupRestoreSubtitle: String,
+    val exportBackupJson: String,
+    val importBackupJson: String,
+    val morningBriefingTitle: String,
+    val morningBriefingSubtitle: String,
+    val customRemindersLabel: String,
+    val useGlobalSchedule: String
 ) {
     fun testTypeLabel(type: TestType): String = type.label(isPolish)
+
+    fun priorityText(priority: com.testradar.app.data.model.TestPriority): String = priority.label(isPolish)
 
     fun colorSeedLabel(seed: ColorSeed): String = if (isPolish) {
         when (seed) {
@@ -322,7 +345,27 @@ val EnglishStrings = AppStrings(
     cdAddSubtopic = "Add sub-topic",
     cdToggleKeyVisibility = "Toggle API key visibility",
     cdToggleStudied = "Toggle studied status",
-    cdClose = "Close"
+    cdClose = "Close",
+
+    priorityLabel = "Difficulty / Priority",
+    hardOnlyFilter = "Hard only",
+    shareClassChat = "Share to class chat",
+    cdShareClassChat = "Share upcoming tests to class chat",
+    statsTitle = "Study Stats",
+    cdOpenStats = "Open study statistics",
+    streakLabel = "STUDY STREAK",
+    streakDays = { n -> if (n == 1) "1 day" else "$n days" },
+    busiestWeekLabel = "BUSIEST WEEK",
+    checklistRateLabel = "CHECKLISTS",
+    bySubjectLabel = "By subject",
+    backupRestoreTitle = "JSON backup & restore",
+    backupRestoreSubtitle = "Save or restore all tests, checklists & priorities",
+    exportBackupJson = "Export JSON",
+    importBackupJson = "Restore JSON",
+    morningBriefingTitle = "Morning daily briefing",
+    morningBriefingSubtitle = "Summary alert on mornings with tests today or tomorrow",
+    customRemindersLabel = "Custom reminders (optional)",
+    useGlobalSchedule = "Use global schedule"
 )
 
 val PolishStrings = AppStrings(
@@ -462,7 +505,27 @@ val PolishStrings = AppStrings(
     cdAddSubtopic = "Dodaj zagadnienie",
     cdToggleKeyVisibility = "Pokaż lub ukryj klucz API",
     cdToggleStudied = "Zmień status nauki",
-    cdClose = "Zamknij"
+    cdClose = "Zamknij",
+
+    priorityLabel = "Trudność / Priorytet",
+    hardOnlyFilter = "Tylko trudne",
+    shareClassChat = "Udostępnij klasie",
+    cdShareClassChat = "Udostępnij plan sprawdzianów na czat klasowy",
+    statsTitle = "Statystyki nauki",
+    cdOpenStats = "Otwórz statystyki nauki",
+    streakLabel = "SERIA NAUKI",
+    streakDays = { n -> if (n == 1) "1 dzień" else "$n dni" },
+    busiestWeekLabel = "NAJCIĘŻSZY TYDZIEŃ",
+    checklistRateLabel = "LISTY ZAGADNIEŃ",
+    bySubjectLabel = "Według przedmiotu",
+    backupRestoreTitle = "Kopia zapasowa JSON",
+    backupRestoreSubtitle = "Zapisz lub przywróć sprawdziany, listy i priorytety",
+    exportBackupJson = "Eksportuj JSON",
+    importBackupJson = "Przywróć JSON",
+    morningBriefingTitle = "Poranny raport dnia",
+    morningBriefingSubtitle = "Podsumowanie rano, gdy masz sprawdzian dziś lub jutro",
+    customRemindersLabel = "Własne przypomnienia (opcjonalnie)",
+    useGlobalSchedule = "Użyj globalnego harmonogramu"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

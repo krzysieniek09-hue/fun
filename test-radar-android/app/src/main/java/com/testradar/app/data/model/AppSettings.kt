@@ -29,7 +29,10 @@ data class AppSettings(
     val remindersEnabled: Boolean = true,
     val reminderOffsetsDays: List<Int> = listOf(3, 1),
     val reminderHour: Int = 18,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val morningBriefingEnabled: Boolean = false,
+    val morningBriefingHour: Int = 7,
+    val morningBriefingMinute: Int = 30
 ) {
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-helium"

@@ -7,7 +7,11 @@
     <string name="widget_next_up_description">Compact Pixel card showing just your closest upcoming test and completion count</string>
     <string name="widget_progress_label">TestRadar — Study Progress</string>
     <string name="widget_progress_description">Tracks how many tests and checklist tasks you completed plus your next test</string>
+    <string name="widget_compact_strip_label">TestRadar — Compact Strip</string>
+    <string name="widget_compact_strip_description">Slim 4x1 squiggly progress bar with your next test and quick scan</string>
     <string name="widget_mark_studied">Mark studied</string>
+    <string name="widget_prev_test">Previous test</string>
+    <string name="widget_next_test">Next test</string>
     <string name="shortcut_scan_short">Scan Vulcan</string>
     <string name="shortcut_scan_long">Scan Vulcan Screenshot</string>
     <string name="shortcut_add_short">Add Test</string>

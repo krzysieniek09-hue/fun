@@ -7,7 +7,11 @@
     <string name="widget_next_up_description">Kompaktowa karta Pixel z najbliższym sprawdzianem i postępem nauki</string>
     <string name="widget_progress_label">TestRadar — Postęp nauki</string>
     <string name="widget_progress_description">Śledzi ukończone sprawdziany, listę zagadnień oraz najbliższy termin</string>
+    <string name="widget_compact_strip_label">TestRadar — Kompaktowy pasek</string>
+    <string name="widget_compact_strip_description">Smukły pasek 4x1 z falującym postępem, najbliższym testem i skanowaniem</string>
     <string name="widget_mark_studied">Oznacz jako nauczone</string>
+    <string name="widget_prev_test">Poprzedni sprawdzian</string>
+    <string name="widget_next_test">Następny sprawdzian</string>
     <string name="shortcut_scan_short">Skanuj Vulcan</string>
     <string name="shortcut_scan_long">Skanuj zrzut z Vulcana</string>
     <string name="shortcut_add_short">Dodaj wpis</string>

@@ -108,6 +108,19 @@
                 android:resource="@xml/study_progress_widget_info" />
         </receiver>
 
+        <!-- Widget 4: Compact 4x1 Squiggly Strip -->
+        <receiver
+            android:name=".widget.CompactStripWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_compact_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/compact_strip_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

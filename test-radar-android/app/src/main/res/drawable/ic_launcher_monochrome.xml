@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp pure-white monochrome silhouette for Android 13+ Material You themed icons -->
+    <!-- Outer radar ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF" />
+    <!-- Middle radar ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,36 A18,18 0 1,1 53.99,36 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF" />
+    <!-- Radar sweep hand -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L76,36"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Center hub -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,48 A6,6 0 1,1 53.99,48 Z" />
+    <!-- Upcoming test blip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,41 A5,5 0 1,1 71.99,41 Z" />
+</vector>

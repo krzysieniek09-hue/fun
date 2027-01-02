@@ -58,6 +58,7 @@ sealed interface ApiKeyTestState {
 
 sealed interface UiEffect {
     data class ShareIcsUri(val uri: Uri, val isPolish: Boolean) : UiEffect
+    data class SharePlainText(val text: String, val chooserTitle: String) : UiEffect
 }
 
 data class TestRadarUiState(
@@ -69,6 +70,8 @@ data class TestRadarUiState(
     val selectedSubject: String? = null,
     val searchQuery: String = "",
     val hideStudied: Boolean = false,
+    val onlyHighPriority: Boolean = false,
+    val showStatsSheet: Boolean = false,
     val isParsing: Boolean = false,
     val parsingStatus: String = "",
     val reviewDrafts: List<ParsedTestDraft>? = null,
@@ -91,6 +94,8 @@ private data class LocalUiState(
     val selectedSubject: String? = null,
     val searchQuery: String = "",
     val hideStudied: Boolean = false,
+    val onlyHighPriority: Boolean = false,
+    val showStatsSheet: Boolean = false,
     val isParsing: Boolean = false,
     val parsingStatus: String = "",
     val reviewDrafts: List<ParsedTestDraft>? = null,
@@ -111,6 +116,9 @@ private data class ReminderSyncSlice(
     val reminderOffsetsDays: List<Int>,
     val reminderHour: Int,
     val reminderMinute: Int,
+    val morningBriefingEnabled: Boolean,
+    val morningBriefingHour: Int,
+    val morningBriefingMinute: Int,
     val language: AppLanguage
 )
 
@@ -145,6 +153,8 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
             selectedSubject = local.selectedSubject,
             searchQuery = local.searchQuery,
             hideStudied = local.hideStudied,
+            onlyHighPriority = local.onlyHighPriority,
+            showStatsSheet = local.showStatsSheet,
             isParsing = local.isParsing,
             parsingStatus = local.parsingStatus,
             reviewDrafts = local.reviewDrafts,
@@ -186,6 +196,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                         reminderOffsetsDays = it.reminderOffsetsDays,
                         reminderHour = it.reminderHour,
                         reminderMinute = it.reminderMinute,
+                        morningBriefingEnabled = it.morningBriefingEnabled,
+                        morningBriefingHour = it.morningBriefingHour,
+                        morningBriefingMinute = it.morningBriefingMinute,
                         language = it.language
                     )
                 }.distinctUntilChanged()
@@ -197,6 +210,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                             reminderOffsetsDays = slice.reminderOffsetsDays,
                             reminderHour = slice.reminderHour,
                             reminderMinute = slice.reminderMinute,
+                            morningBriefingEnabled = slice.morningBriefingEnabled,
+                            morningBriefingHour = slice.morningBriefingHour,
+                            morningBriefingMinute = slice.morningBriefingMinute,
                             language = slice.language
                         )
                         ReminderScheduler.syncAll(getApplication(), tests, effectiveSettings)
@@ -262,6 +278,77 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleHideStudied() = localState.update { it.copy(hideStudied = !it.hideStudied) }
+
+    fun toggleHighPriorityFilter() = localState.update { it.copy(onlyHighPriority = !it.onlyHighPriority) }
+
+    fun openStatsSheet() = localState.update { it.copy(showStatsSheet = true) }
+
+    fun dismissStatsSheet() = localState.update { it.copy(showStatsSheet = false) }
+
+    fun shareScheduleToClassChat() {
+        viewModelScope.launch {
+            val settings = settingsRepo.current()
+            val isPl = settings.language == AppLanguage.PL
+            val tests = testRepo.getAllTests()
+            val text = com.testradar.app.util.ClassChatFormatter.formatUpcomingSchedule(
+                tests = tests,
+                today = LocalDate.now(),
+                isPolish = isPl
+            )
+            val title = if (isPl) "Udostępnij plan klasie" else "Share schedule to class chat"
+            effectChannel.send(UiEffect.SharePlainText(text = text, chooserTitle = title))
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val isPl = isPolish()
+            val result = runCatching {
+                val tests = testRepo.getAllTests()
+                val json = com.testradar.app.util.ScheduleBackupCodec.encode(tests)
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                } ?: error("Cannot open output stream")
+                tests.size
+            }
+            val msg = result.fold(
+                onSuccess = { count ->
+                    if (isPl) "Zapisano kopię zapasową ($count wpisów)"
+                    else "Exported backup ($count tests)"
+                },
+                onFailure = {
+                    if (isPl) "Nie udało się zapisać kopii JSON."
+                    else "Unable to save JSON backup."
+                }
+            )
+            emitSnackbar(msg)
+        }
+    }
+
+    fun importBackupFromUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val isPl = isPolish()
+            val result = runCatching {
+                val raw = getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                    val bytes = input.readNBytes(2_000_000) // 2 MB cap
+                    String(bytes, Charsets.UTF_8)
+                } ?: error("Cannot read backup file")
+                val decoded = com.testradar.app.util.ScheduleBackupCodec.decode(raw).getOrThrow()
+                testRepo.importBackupTests(decoded)
+            }
+            val msg = result.fold(
+                onSuccess = { count ->
+                    if (isPl) "Przywrócono $count wpisów z kopii JSON"
+                    else "Restored $count tests from JSON backup"
+                },
+                onFailure = {
+                    if (isPl) "Nieprawidłowy plik kopii JSON."
+                    else "Invalid JSON backup file."
+                }
+            )
+            emitSnackbar(msg)
+        }
+    }
 
     fun clearSnackbar() = localState.update {
         it.copy(snackbarMessage = null, canUndoDelete = false, canRetryOfflineOcr = false)
@@ -461,7 +548,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
         type: TestType,
         rawDate: String,
         topic: String,
-        isStudied: Boolean
+        isStudied: Boolean,
+        priority: com.testradar.app.data.model.TestPriority = com.testradar.app.data.model.TestPriority.MEDIUM,
+        customReminderOffsetsCsv: String? = null
     ) {
         val isPl = isPolish()
         val cleanSubject = subject.trim()
@@ -484,7 +573,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                             type = type,
                             dateIso = isoDate,
                             topic = topic.trim(),
-                            isStudied = isStudied
+                            isStudied = isStudied,
+                            priority = priority,
+                            customReminderOffsetsCsv = customReminderOffsetsCsv
                         )
                     )
                 } else {
@@ -494,7 +585,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                             type = type,
                             dateIso = isoDate,
                             topic = topic.trim(),
-                            isStudied = isStudied
+                            isStudied = isStudied,
+                            priority = priority,
+                            customReminderOffsetsCsv = customReminderOffsetsCsv
                         )
                     )
                 }
@@ -505,7 +598,9 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
                         type = type,
                         dateIso = isoDate,
                         topic = topic.trim(),
-                        isStudied = isStudied
+                        isStudied = isStudied,
+                        priority = priority,
+                        customReminderOffsetsCsv = customReminderOffsetsCsv
                     )
                 )
             }
@@ -724,5 +819,13 @@ class TestRadarViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setReminderTime(hour: Int, minute: Int) = viewModelScope.launch {
         settingsRepo.setReminderTime(hour, minute)
+    }
+
+    fun setMorningBriefingEnabled(enabled: Boolean) = viewModelScope.launch {
+        settingsRepo.setMorningBriefingEnabled(enabled)
+    }
+
+    fun setMorningBriefingTime(hour: Int, minute: Int) = viewModelScope.launch {
+        settingsRepo.setMorningBriefingTime(hour, minute)
     }
 }

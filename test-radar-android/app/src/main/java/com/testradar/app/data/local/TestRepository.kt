@@ -47,7 +47,8 @@ class TestRepository(
                         subject = subject,
                         type = draft.type,
                         dateIso = dateIso,
-                        topic = updatedTopic
+                        topic = updatedTopic,
+                        priority = draft.priority
                     )
                     dao.update(updated)
                     existingById[updated.id] = updated
@@ -57,7 +58,8 @@ class TestRepository(
                         subject = subject,
                         type = draft.type,
                         dateIso = dateIso,
-                        topic = draft.topic.trim()
+                        topic = draft.topic.trim(),
+                        priority = draft.priority
                     )
                     val newId = dao.insert(insertedItem)
                     val persisted = insertedItem.copy(id = newId)
@@ -75,11 +77,54 @@ class TestRepository(
         }
     }
 
+    suspend fun importBackupTests(items: List<TestItem>): Int {
+        val block: suspend () -> Int = {
+            val existing = dao.getAll()
+            val existingByKey = existing
+                .associateBy { DeduplicationEngine.normalizeKey(it.subject, it.dateIso) }
+                .toMutableMap()
+            var imported = 0
+            for (item in items) {
+                val subject = item.subject.trim()
+                val dateIso = item.dateIso.trim()
+                if (subject.isBlank() || dateIso.isBlank()) continue
+                val key = DeduplicationEngine.normalizeKey(subject, dateIso)
+                val match = existingByKey[key]
+                if (match != null) {
+                    val merged = match.copy(
+                        type = item.type,
+                        topic = if (item.topic.length >= match.topic.length) item.topic else match.topic,
+                        isStudied = item.isStudied || match.isStudied,
+                        studiedAt = item.studiedAt ?: match.studiedAt,
+                        checklistJson = if (item.checklist().isNotEmpty()) item.checklistJson else match.checklistJson,
+                        priority = item.priority,
+                        customReminderOffsetsCsv = item.customReminderOffsetsCsv ?: match.customReminderOffsetsCsv
+                    )
+                    dao.update(merged)
+                    existingByKey[key] = merged
+                } else {
+                    val clean = item.copy(id = 0L, subject = subject, dateIso = dateIso)
+                    val newId = dao.insert(clean)
+                    existingByKey[key] = clean.copy(id = newId)
+                }
+                imported++
+            }
+            imported
+        }
+        return if (database != null) {
+            database.withTransaction { block() }
+        } else {
+            block()
+        }
+    }
+
     suspend fun addManualTest(item: TestItem): Long = dao.insert(item)
 
     suspend fun updateTest(item: TestItem) = dao.update(item)
 
-    suspend fun setStudied(id: Long, studied: Boolean) = dao.setStudied(id, studied)
+    suspend fun setStudied(id: Long, studied: Boolean) {
+        dao.setStudied(id, studied, if (studied) System.currentTimeMillis() else null)
+    }
 
     suspend fun updateChecklist(id: Long, items: List<StudyCheckItem>) {
         dao.updateChecklist(id, StudyChecklistCodec.encode(items))

@@ -69,15 +69,21 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import com.testradar.app.data.model.StudyCheckItem
 import com.testradar.app.data.model.StudyChecklistCodec
 import com.testradar.app.data.model.TestItem
+import com.testradar.app.data.model.TestPriority
 import com.testradar.app.ui.theme.appStrings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -157,66 +163,137 @@ fun TestCardItem(
     val typeIcon = remember(item.type) { CategoryIcons.iconForTestType(item.type) }
     val typeLabel = s.testTypeLabel(item.type)
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .pressScale(cardInteraction, pressedScale = 0.985f)
-            .clip(shape)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.80f,
-                    stiffness = Spring.StiffnessMediumLow
+    val swipeState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleStudied(item)
+                    false // snap card back smoothly with studied state animation
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDelete(item)
+                    true
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = swipeState,
+        modifier = modifier.fillMaxWidth(),
+        backgroundContent = {
+            val dir = swipeState.dismissDirection
+            val bgColor = when (dir) {
+                SwipeToDismissBoxValue.StartToEnd -> cs.primaryContainer
+                SwipeToDismissBoxValue.EndToStart -> cs.errorContainer
+                else -> cs.surfaceContainer
+            }
+            val iconTint = when (dir) {
+                SwipeToDismissBoxValue.StartToEnd -> cs.onPrimaryContainer
+                SwipeToDismissBoxValue.EndToStart -> cs.onErrorContainer
+                else -> cs.onSurfaceVariant
+            }
+            val align = if (dir == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart
+            val icon = if (dir == SwipeToDismissBoxValue.EndToStart) Icons.Rounded.DeleteOutline else Icons.Rounded.Check
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(shape)
+                    .background(bgColor)
+                    .padding(horizontal = 22.dp),
+                contentAlignment = align
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
                 )
-            )
-            .clickable(
-                interactionSource = cardInteraction,
-                indication = ripple()
-            ) { expanded = !expanded },
-        shape = shape,
-        color = cardBg
+            }
+        }
     ) {
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CountdownBadge(
-                    daysUntil = daysUntil,
-                    isStudied = item.isStudied,
-                    size = 58.dp
+                .pressScale(cardInteraction, pressedScale = 0.985f)
+                .clip(shape)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = 0.80f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
                 )
-
-                Spacer(Modifier.width(14.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .graphicsLayer {
-                            alpha = ExpressiveMotion.clampUnitFloat(studiedAlphaState.value)
-                        }
+                .clickable(
+                    interactionSource = cardInteraction,
+                    indication = ripple()
+                ) { expanded = !expanded },
+            shape = shape,
+            color = cardBg
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    CountdownBadge(
+                        daysUntil = daysUntil,
+                        isStudied = item.isStudied,
+                        size = 58.dp
+                    )
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                alpha = ExpressiveMotion.clampUnitFloat(studiedAlphaState.value)
+                            }
                     ) {
-                        Icon(
-                            imageVector = typeIcon,
-                            contentDescription = null,
-                            tint = eyebrowTint,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${typeLabel.uppercase(s.locale)} • $formattedDate",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = eyebrowTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = typeIcon,
+                                contentDescription = null,
+                                tint = eyebrowTint,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "${typeLabel.uppercase(s.locale)} • $formattedDate",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = eyebrowTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (item.priority != TestPriority.MEDIUM) {
+                                val (pBg, pFg) = if (item.priority == TestPriority.HIGH) {
+                                    cs.errorContainer to cs.onErrorContainer
+                                } else {
+                                    cs.secondaryContainer to cs.onSecondaryContainer
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = pBg,
+                                    contentColor = pFg
+                                ) {
+                                    Text(
+                                        text = s.priorityText(item.priority),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
 
                     Spacer(Modifier.height(3.dp))
 
@@ -566,5 +643,6 @@ fun TestCardItem(
                 }
             }
         }
+    }
     }
 }

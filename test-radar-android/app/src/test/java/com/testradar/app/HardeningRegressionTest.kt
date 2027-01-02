@@ -50,8 +50,8 @@ class HardeningRegressionTest {
             }
         }
 
-        override suspend fun setStudied(id: Long, studied: Boolean) {
-            getById(id)?.let { update(it.copy(isStudied = studied)) }
+        override suspend fun setStudied(id: Long, studied: Boolean, studiedAt: Long?) {
+            getById(id)?.let { update(it.copy(isStudied = studied, studiedAt = studiedAt)) }
         }
 
         override suspend fun updateChecklist(id: Long, checklistJson: String) {

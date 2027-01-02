@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import com.testradar.app.data.model.TestItem
+import com.testradar.app.data.model.TestPriority
 import com.testradar.app.data.model.TestType
 
 class TestRadarConverters {
@@ -16,11 +17,18 @@ class TestRadarConverters {
     @TypeConverter
     fun toTestType(value: String): TestType =
         runCatching { TestType.valueOf(value) }.getOrDefault(TestType.SPRAWDZIAN)
+
+    @TypeConverter
+    fun fromTestPriority(value: TestPriority): String = value.name
+
+    @TypeConverter
+    fun toTestPriority(value: String): TestPriority =
+        runCatching { TestPriority.valueOf(value) }.getOrDefault(TestPriority.MEDIUM)
 }
 
 @Database(
     entities = [TestItem::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(TestRadarConverters::class)
@@ -40,6 +48,14 @@ abstract class TestRadarDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tests ADD COLUMN priority TEXT NOT NULL DEFAULT 'MEDIUM'")
+                db.execSQL("ALTER TABLE tests ADD COLUMN customReminderOffsetsCsv TEXT")
+                db.execSQL("ALTER TABLE tests ADD COLUMN studiedAt INTEGER")
+            }
+        }
+
         @Volatile
         private var instance: TestRadarDatabase? = null
 
@@ -50,7 +66,7 @@ abstract class TestRadarDatabase : RoomDatabase() {
                     TestRadarDatabase::class.java,
                     "testradar.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

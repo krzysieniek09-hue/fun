@@ -34,6 +34,14 @@ enum class TestType(val labelPl: String, val labelEn: String) {
     }
 }
 
+enum class TestPriority(val labelPl: String, val labelEn: String, val rank: Int) {
+    LOW("Łatwy", "Easy", 1),
+    MEDIUM("Średni", "Medium", 2),
+    HIGH("Trudny", "Hard", 3);
+
+    fun label(isPolish: Boolean): String = if (isPolish) labelPl else labelEn
+}
+
 @Serializable
 data class StudyCheckItem(
     val id: String = java.util.UUID.randomUUID().toString(),
@@ -88,7 +96,11 @@ data class TestItem(
     val isStudied: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "'[]'")
-    val checklistJson: String = "[]"
+    val checklistJson: String = "[]",
+    @ColumnInfo(defaultValue = "'MEDIUM'")
+    val priority: TestPriority = TestPriority.MEDIUM,
+    val customReminderOffsetsCsv: String? = null,
+    val studiedAt: Long? = null
 ) {
     fun localDate(): LocalDate? = runCatching { LocalDate.parse(dateIso) }.getOrNull()
 
@@ -98,6 +110,20 @@ data class TestItem(
     }
 
     fun checklist(): List<StudyCheckItem> = StudyChecklistCodec.decode(checklistJson)
+
+    fun customReminderOffsets(): List<Int>? {
+        val raw = customReminderOffsetsCsv ?: return null
+        if (raw.isBlank()) return emptyList()
+        return raw.split(",")
+            .mapNotNull { it.trim().toIntOrNull() }
+            .filter { it >= 0 }
+            .distinct()
+            .sortedDescending()
+    }
+
+    fun effectiveReminderOffsets(globalOffsets: List<Int>): List<Int> {
+        return customReminderOffsets() ?: globalOffsets
+    }
 }
 
 data class ParsedTestDraft(
@@ -106,5 +132,6 @@ data class ParsedTestDraft(
     val type: TestType,
     val dateIso: String,
     val topic: String = "",
+    val priority: TestPriority = TestPriority.MEDIUM,
     val matchesExistingId: Long? = null
 )

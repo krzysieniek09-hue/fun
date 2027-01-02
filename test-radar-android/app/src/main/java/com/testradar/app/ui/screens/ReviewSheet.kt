@@ -314,6 +314,19 @@ private fun ReviewDraftCard(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                com.testradar.app.data.model.TestPriority.entries.forEach { p ->
+                    FilterChip(
+                        selected = draft.priority == p,
+                        onClick = { onChange(draft.copy(priority = p)) },
+                        label = { Text(s.priorityText(p), style = MaterialTheme.typography.labelMedium) }
+                    )
+                }
+            }
         }
     }
 
@@ -334,7 +347,16 @@ private fun ReviewDraftCard(
 fun EditTestSheet(
     initialTest: TestItem?,
     prefillDateIso: String? = null,
-    onSave: (existingId: Long?, subject: String, type: TestType, dateRaw: String, topic: String, isStudied: Boolean) -> Unit,
+    onSave: (
+        existingId: Long?,
+        subject: String,
+        type: TestType,
+        dateRaw: String,
+        topic: String,
+        isStudied: Boolean,
+        priority: com.testradar.app.data.model.TestPriority,
+        customReminderOffsetsCsv: String?
+    ) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -349,6 +371,10 @@ fun EditTestSheet(
     var dateRaw by rememberSaveable(key, prefillDateIso) { mutableStateOf(initialTest?.dateIso ?: defaultDate) }
     var type by rememberSaveable(key) { mutableStateOf(initialTest?.type ?: TestType.SPRAWDZIAN) }
     var topic by rememberSaveable(key) { mutableStateOf(initialTest?.topic.orEmpty()) }
+    var priority by rememberSaveable(key) {
+        mutableStateOf(initialTest?.priority ?: com.testradar.app.data.model.TestPriority.MEDIUM)
+    }
+    var customRemindersCsv by rememberSaveable(key) { mutableStateOf(initialTest?.customReminderOffsetsCsv) }
     var showDatePicker by rememberSaveable(key) { mutableStateOf(false) }
 
     val isDateValid = remember(dateRaw) { PolishDateParser.parseToIso(dateRaw) != null }
@@ -362,7 +388,9 @@ fun EditTestSheet(
                 type,
                 dateRaw,
                 topic,
-                initialTest?.isStudied ?: false
+                initialTest?.isStudied ?: false,
+                priority,
+                customRemindersCsv
             )
         }
     }
@@ -448,6 +476,67 @@ fun EditTestSheet(
                         },
                         label = { Text(s.testTypeLabel(t)) }
                     )
+                }
+            }
+
+            // Difficulty / Priority chips
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = s.priorityLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.testradar.app.data.model.TestPriority.entries.forEach { p ->
+                        FilterChip(
+                            selected = priority == p,
+                            onClick = { priority = p },
+                            label = { Text(s.priorityText(p)) }
+                        )
+                    }
+                }
+            }
+
+            // Per-Test Custom Reminders
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = s.customRemindersLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant
+                )
+                val selectedCustom = remember(customRemindersCsv) {
+                    customRemindersCsv
+                        ?.split(",")
+                        ?.mapNotNull { it.trim().toIntOrNull() }
+                        ?.toSet()
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCustom == null,
+                        onClick = { customRemindersCsv = null },
+                        label = { Text(s.useGlobalSchedule) }
+                    )
+                    listOf(7, 3, 1, 0).forEach { days ->
+                        val isOn = selectedCustom != null && days in selectedCustom
+                        val label = if (days == 0) s.dayOf else "${days}d"
+                        FilterChip(
+                            selected = isOn,
+                            onClick = {
+                                val next = (selectedCustom ?: emptySet()).toMutableSet()
+                                if (days in next) next.remove(days) else next.add(days)
+                                customRemindersCsv = if (next.isEmpty()) null else next.sortedDescending().joinToString(",")
+                            },
+                            label = { Text(label) }
+                        )
+                    }
                 }
             }
 

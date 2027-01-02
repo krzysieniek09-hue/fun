@@ -30,6 +30,9 @@ class SettingsRepository(private val context: Context) {
         val REMINDER_OFFSETS = stringPreferencesKey("reminder_offsets")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+        val MORNING_BRIEFING_ENABLED = booleanPreferencesKey("morning_briefing_enabled")
+        val MORNING_BRIEFING_HOUR = intPreferencesKey("morning_briefing_hour")
+        val MORNING_BRIEFING_MINUTE = intPreferencesKey("morning_briefing_minute")
     }
 
     private val decryptCacheLock = Any()
@@ -90,7 +93,10 @@ class SettingsRepository(private val context: Context) {
             remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
             reminderOffsetsDays = offsets,
             reminderHour = (prefs[Keys.REMINDER_HOUR] ?: 18).coerceIn(0, 23),
-            reminderMinute = (prefs[Keys.REMINDER_MINUTE] ?: 0).coerceIn(0, 59)
+            reminderMinute = (prefs[Keys.REMINDER_MINUTE] ?: 0).coerceIn(0, 59),
+            morningBriefingEnabled = prefs[Keys.MORNING_BRIEFING_ENABLED] ?: false,
+            morningBriefingHour = (prefs[Keys.MORNING_BRIEFING_HOUR] ?: 7).coerceIn(0, 23),
+            morningBriefingMinute = (prefs[Keys.MORNING_BRIEFING_MINUTE] ?: 30).coerceIn(0, 59)
         )
     }
 
@@ -180,6 +186,17 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit {
             it[Keys.REMINDER_HOUR] = hour.coerceIn(0, 23)
             it[Keys.REMINDER_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setMorningBriefingEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.MORNING_BRIEFING_ENABLED] = enabled }
+    }
+
+    suspend fun setMorningBriefingTime(hour: Int, minute: Int) {
+        context.settingsDataStore.edit {
+            it[Keys.MORNING_BRIEFING_HOUR] = hour.coerceIn(0, 23)
+            it[Keys.MORNING_BRIEFING_MINUTE] = minute.coerceIn(0, 59)
         }
     }
 }

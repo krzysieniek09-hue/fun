@@ -77,8 +77,9 @@ object WidgetUpdater {
         val listIds = manager.getAppWidgetIds(ComponentName(appContext, TestRadarWidgetProvider::class.java))
         val nextUpIds = manager.getAppWidgetIds(ComponentName(appContext, NextUpWidgetProvider::class.java))
         val progressIds = manager.getAppWidgetIds(ComponentName(appContext, StudyProgressWidgetProvider::class.java))
+        val compactStripIds = manager.getAppWidgetIds(ComponentName(appContext, CompactStripWidgetProvider::class.java))
 
-        if (listIds.isEmpty() && nextUpIds.isEmpty() && progressIds.isEmpty()) return
+        if (listIds.isEmpty() && nextUpIds.isEmpty() && progressIds.isEmpty() && compactStripIds.isEmpty()) return
 
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
@@ -91,6 +92,9 @@ object WidgetUpdater {
                 }
                 if (progressIds.isNotEmpty()) {
                     StudyProgressWidgetProvider.renderWidgets(appContext, manager, progressIds, loaded)
+                }
+                if (compactStripIds.isNotEmpty()) {
+                    CompactStripWidgetProvider.renderWidgets(appContext, manager, compactStripIds, loaded)
                 }
             }
         }

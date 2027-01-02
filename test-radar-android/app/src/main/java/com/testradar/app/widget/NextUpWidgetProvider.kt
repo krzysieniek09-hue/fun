@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * 2x2 Google Pixel Clock/Weather-inspired widget displaying ONLY the single closest
- * upcoming unstudied test inside a scalloped countdown emblem, with completion badge
+ * 2x2 Google Pixel Clock/Weather-inspired widget displaying an upcoming unstudied test
+ * inside a scalloped countdown emblem, with completion badge, prev/next cycling arrows,
  * and one-tap Mark Studied + Quick Scan actions.
  */
 class NextUpWidgetProvider : AppWidgetProvider() {
@@ -48,6 +48,14 @@ class NextUpWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val appContext = context.applicationContext
+        for (widgetId in appWidgetIds) {
+            WidgetActionReceiver.clearNextUpIndex(appContext, widgetId)
+        }
+    }
+
     companion object {
         private const val TAG = "NextUpWidgetProvider"
 
@@ -69,6 +77,7 @@ class NextUpWidgetProvider : AppWidgetProvider() {
             val scanPi = WidgetDataLoader.quickScanPendingIntent(context, requestCode = 102)
             val snapshot = loaded.snapshot
             val isPl = loaded.isPolish
+            val upcoming = snapshot.upcomingUnstudied
 
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_next_up)
@@ -80,9 +89,20 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     WidgetStatsCalculator.formatCompletedPill(snapshot)
                 )
 
-                val next = snapshot.nextUp
+                val selectedIdx = if (upcoming.isNotEmpty()) {
+                    WidgetActionReceiver.wrapIndex(
+                        current = WidgetActionReceiver.getNextUpIndex(context, widgetId),
+                        delta = 0,
+                        count = upcoming.size
+                    )
+                } else {
+                    0
+                }
+                val next = upcoming.getOrNull(selectedIdx)
+
                 if (next == null) {
                     views.setViewVisibility(R.id.widget_next_done_btn, View.GONE)
+                    views.setViewVisibility(R.id.widget_next_pager_row, View.GONE)
                     views.setImageViewResource(R.id.widget_next_cookie_bg, R.drawable.widget_shape_cookie_done)
                     views.setTextViewText(R.id.widget_next_countdown, "✓")
                     applyAdaptiveTextColor(context, views, R.id.widget_next_countdown, R.color.widget_done_fg)
@@ -103,6 +123,7 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     val markDoneIntent = Intent(context, WidgetActionReceiver::class.java).apply {
                         action = WidgetActionReceiver.ACTION_MARK_NEXT_STUDIED
                         putExtra(WidgetActionReceiver.EXTRA_TEST_ID, next.id)
+                        putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, widgetId)
                     }
                     val markDonePi = PendingIntent.getBroadcast(
                         context,
@@ -111,6 +132,38 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                     views.setOnClickPendingIntent(R.id.widget_next_done_btn, markDonePi)
+
+                    if (upcoming.size > 1) {
+                        views.setViewVisibility(R.id.widget_next_pager_row, View.VISIBLE)
+                        views.setTextViewText(
+                            R.id.widget_next_page_indicator,
+                            "${selectedIdx + 1}/${upcoming.size}"
+                        )
+                        val prevIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+                            action = WidgetActionReceiver.ACTION_NEXT_UP_PREV
+                            putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, widgetId)
+                        }
+                        val nextIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+                            action = WidgetActionReceiver.ACTION_NEXT_UP_NEXT
+                            putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, widgetId)
+                        }
+                        val prevPi = PendingIntent.getBroadcast(
+                            context,
+                            1100 + widgetId,
+                            prevIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        val nextPi = PendingIntent.getBroadcast(
+                            context,
+                            1200 + widgetId,
+                            nextIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        views.setOnClickPendingIntent(R.id.widget_next_prev_btn, prevPi)
+                        views.setOnClickPendingIntent(R.id.widget_next_next_btn, nextPi)
+                    } else {
+                        views.setViewVisibility(R.id.widget_next_pager_row, View.GONE)
+                    }
 
                     val days = next.daysUntil(loaded.today)
                     val countdown = WidgetStatsCalculator.formatCountdownBadge(days, isPl)

@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
@@ -52,8 +53,10 @@ import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -121,6 +124,9 @@ fun DashboardScreen(
     onSetSearchQuery: (String) -> Unit,
     onSelectSubject: (String?) -> Unit,
     onToggleHideStudied: () -> Unit,
+    onToggleHighPriority: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
+    onShareClassChat: () -> Unit = {},
     onToggleStudied: (TestItem) -> Unit,
     onUpdateChecklist: (TestItem, List<com.testradar.app.data.model.StudyCheckItem>) -> Unit = { _, _ -> },
     onEditTest: (TestItem) -> Unit,
@@ -147,17 +153,29 @@ fun DashboardScreen(
         PolishDateParser.stripDiacritics(state.searchQuery).lowercase().trim()
     }
 
-    val filteredTests = remember(state.tests, state.selectedSubject, state.hideStudied, normalizedQuery) {
+    val filteredTests = remember(
+        state.tests,
+        state.selectedSubject,
+        state.hideStudied,
+        state.onlyHighPriority,
+        normalizedQuery
+    ) {
         state.tests.filter { item ->
             val subjectOk = state.selectedSubject == null || item.subject == state.selectedSubject
             val studiedOk = !state.hideStudied || !item.isStudied
+            val priorityOk = !state.onlyHighPriority || item.priority == com.testradar.app.data.model.TestPriority.HIGH
             val queryOk = normalizedQuery.isEmpty() ||
                 PolishDateParser.stripDiacritics(item.subject).lowercase().contains(normalizedQuery) ||
                 PolishDateParser.stripDiacritics(item.topic).lowercase().contains(normalizedQuery) ||
                 PolishDateParser.stripDiacritics(item.type.labelPl).lowercase().contains(normalizedQuery) ||
                 item.type.labelEn.lowercase().contains(normalizedQuery)
-            subjectOk && studiedOk && queryOk
-        }.sortedWith(compareBy<TestItem> { it.isStudied }.thenBy { it.dateIso }.thenBy { it.subject })
+            subjectOk && studiedOk && priorityOk && queryOk
+        }.sortedWith(
+            compareBy<TestItem> { it.isStudied }
+                .thenBy { it.dateIso }
+                .thenByDescending { it.priority.rank }
+                .thenBy { it.subject }
+        )
     }
 
     val nextUpTest = remember(state.tests, today) {
@@ -250,6 +268,50 @@ fun DashboardScreen(
                             }
                         }
 
+                        if (state.tests.isNotEmpty()) {
+                            val statsBtnInteraction = remember { MutableInteractionSource() }
+                            FilledTonalIconButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onOpenStats()
+                                },
+                                interactionSource = statsBtnInteraction,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = cs.surfaceContainerHigh,
+                                    contentColor = cs.onSurface
+                                ),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .pressScale(statsBtnInteraction, pressedScale = 0.90f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BarChart,
+                                    contentDescription = s.cdOpenStats
+                                )
+                            }
+
+                            val shareBtnInteraction = remember { MutableInteractionSource() }
+                            FilledTonalIconButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onShareClassChat()
+                                },
+                                interactionSource = shareBtnInteraction,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = cs.surfaceContainerHigh,
+                                    contentColor = cs.onSurface
+                                ),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .pressScale(shareBtnInteraction, pressedScale = 0.90f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = s.cdShareClassChat
+                                )
+                            }
+                        }
+
                         val exportBtnInteraction = remember { MutableInteractionSource() }
                         FilledTonalIconButton(
                             onClick = {
@@ -262,7 +324,7 @@ fun DashboardScreen(
                                 contentColor = cs.onSurface
                             ),
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(44.dp)
                                 .pressScale(exportBtnInteraction, pressedScale = 0.90f)
                         ) {
                             Icon(
@@ -389,6 +451,15 @@ fun DashboardScreen(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleHideStudied()
+                        }
+                    )
+                    MorphingFilterChip(
+                        label = s.hardOnlyFilter,
+                        selected = state.onlyHighPriority,
+                        leadingIcon = Icons.Rounded.PriorityHigh,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleHighPriority()
                         }
                     )
                     subjects.forEach { subject ->
