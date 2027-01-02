@@ -198,139 +198,152 @@ fun DashboardScreen(
     ) {
         // Pixel OS Large Expressive Header + Search & Export buttons
         item(key = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "TestRadar",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = cs.onSurface
-                        )
-                        Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "TestRadar",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         val dateStr = today.format(heroDateFormatter)
                             .replaceFirstChar { it.titlecase(s.locale) }
                         Text(
                             text = dateStr,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onSurfaceVariant
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         )
-                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.tests.isNotEmpty()) {
-                            val searchBtnInteraction = remember { MutableInteractionSource() }
-                            val searchContainerBg by animateColorAsState(
-                                targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.primaryContainer else cs.surfaceContainerHigh,
-                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                label = "searchBtnBg"
-                            )
-                            val searchContainerFg by animateColorAsState(
-                                targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.onPrimaryContainer else cs.onSurface,
-                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                label = "searchBtnFg"
-                            )
-                            FilledTonalIconButton(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    if (searchExpanded) {
-                                        onSetSearchQuery("")
-                                    }
-                                    searchExpanded = !searchExpanded
-                                },
-                                interactionSource = searchBtnInteraction,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = searchContainerBg,
-                                    contentColor = searchContainerFg
-                                ),
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .pressScale(searchBtnInteraction, pressedScale = 0.90f)
-                            ) {
-                                AnimatedContent(
-                                    targetState = searchExpanded,
-                                    transitionSpec = {
-                                        (scaleIn(initialScale = 0.7f, animationSpec = spring(0.6f, Spring.StiffnessMedium)) + fadeIn(tween(150))) togetherWith
-                                            (scaleOut(targetScale = 0.75f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (state.tests.isNotEmpty()) {
+                                val searchBtnInteraction = remember { MutableInteractionSource() }
+                                val searchContainerBg by animateColorAsState(
+                                    targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.primaryContainer else cs.surfaceContainerHigh,
+                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    label = "searchBtnBg"
+                                )
+                                val searchContainerFg by animateColorAsState(
+                                    targetValue = if (searchExpanded || state.searchQuery.isNotEmpty()) cs.onPrimaryContainer else cs.onSurface,
+                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    label = "searchBtnFg"
+                                )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (searchExpanded) {
+                                            onSetSearchQuery("")
+                                        }
+                                        searchExpanded = !searchExpanded
                                     },
-                                    label = "searchIconSwap"
-                                ) { isOpen ->
+                                    interactionSource = searchBtnInteraction,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = searchContainerBg,
+                                        contentColor = searchContainerFg
+                                    ),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .pressScale(searchBtnInteraction, pressedScale = 0.90f)
+                                ) {
+                                    AnimatedContent(
+                                        targetState = searchExpanded,
+                                        transitionSpec = {
+                                            (scaleIn(initialScale = 0.7f, animationSpec = spring(0.6f, Spring.StiffnessMedium)) + fadeIn(tween(150))) togetherWith
+                                                (scaleOut(targetScale = 0.75f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                                        },
+                                        label = "searchIconSwap"
+                                    ) { isOpen ->
+                                        Icon(
+                                            imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                                            contentDescription = if (isOpen) s.cdClose else s.searchPlaceholder,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+
+                                val statsBtnInteraction = remember { MutableInteractionSource() }
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onOpenStats()
+                                    },
+                                    interactionSource = statsBtnInteraction,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = cs.surfaceContainerHigh,
+                                        contentColor = cs.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .pressScale(statsBtnInteraction, pressedScale = 0.90f)
+                                ) {
                                     Icon(
-                                        imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                                        contentDescription = if (isOpen) s.cdClose else s.searchPlaceholder
+                                        imageVector = Icons.Rounded.BarChart,
+                                        contentDescription = s.cdOpenStats,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                val shareBtnInteraction = remember { MutableInteractionSource() }
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onShareClassChat()
+                                    },
+                                    interactionSource = shareBtnInteraction,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = cs.surfaceContainerHigh,
+                                        contentColor = cs.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .pressScale(shareBtnInteraction, pressedScale = 0.90f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = s.cdShareClassChat,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
-                        }
 
-                        if (state.tests.isNotEmpty()) {
-                            val statsBtnInteraction = remember { MutableInteractionSource() }
+                            val exportBtnInteraction = remember { MutableInteractionSource() }
                             FilledTonalIconButton(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenStats()
+                                    onExportAll()
                                 },
-                                interactionSource = statsBtnInteraction,
+                                interactionSource = exportBtnInteraction,
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = cs.surfaceContainerHigh,
                                     contentColor = cs.onSurface
                                 ),
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .pressScale(statsBtnInteraction, pressedScale = 0.90f)
+                                    .size(40.dp)
+                                    .pressScale(exportBtnInteraction, pressedScale = 0.90f)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.BarChart,
-                                    contentDescription = s.cdOpenStats
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = s.cdExportAll,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-
-                            val shareBtnInteraction = remember { MutableInteractionSource() }
-                            FilledTonalIconButton(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onShareClassChat()
-                                },
-                                interactionSource = shareBtnInteraction,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = cs.surfaceContainerHigh,
-                                    contentColor = cs.onSurface
-                                ),
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .pressScale(shareBtnInteraction, pressedScale = 0.90f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = s.cdShareClassChat
-                                )
-                            }
-                        }
-
-                        val exportBtnInteraction = remember { MutableInteractionSource() }
-                        FilledTonalIconButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onExportAll()
-                            },
-                            interactionSource = exportBtnInteraction,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = cs.surfaceContainerHigh,
-                                contentColor = cs.onSurface
-                            ),
-                            modifier = Modifier
-                                .size(44.dp)
-                                .pressScale(exportBtnInteraction, pressedScale = 0.90f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = s.cdExportAll
-                            )
                         }
                     }
                 }
